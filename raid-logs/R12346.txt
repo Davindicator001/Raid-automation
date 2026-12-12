@@ -1,0 +1,217 @@
+[12/12/2026, 8:01:33 AM] [DM] ⚔️ Raid R12346 is ready in *Raid Base*.
+Join the raid group:
+https://chat.whatsapp.com/D4NL6IGowzh9OhiHKo1iO2
+
+Use !raid status and !raid attack in the raid group. Your original island and group will be restored when it ends.
+[12/12/2026, 8:01:34 AM] --- using raid group 120363431322641454@g.us ---
+[12/12/2026, 8:01:34 AM] --- waiting to be let into the group ---
+[12/12/2026, 8:01:34 AM] --- in the group, 0s after the link ---
+[12/12/2026, 8:01:41 AM] [DM] ⚔️ Raid R12346 rolled *Z-rank* and is starting in *Raid Base* with 7 floors. The accepted party is locked in until the run ends. Check DMs for the group link if you’ve opted in.
+🎭 Roles: mid 🔥 Berserker
+
+⚠️ *Under-strength party.* This Z-rank raid is meant for 3 T10s or 9 T9s. Your party is well below that, so the monsters hit about 1.6× harder (their HP stays the same). You can still try.
+
+☠️ *DOMINION RAID (Z)* - the hardest raids there are.
+• Each floor opens with the monsters striking the whole party FIRST - answer it (!block / !evade / !counter #id) before you can attack.
+• After that, monsters only attack again if nobody hits them for 40s.
+• Every 2 hits the BOSS takes, it attacks the whole party again; hits on it are nulled until you answer.
+• The boss: 400,000 STR before its +150% buffs, huge HP and its signature skill *The End of All Things* - but no single hit takes more than 55% of your raid HP.
+
+🧠 *How this Z raid fights:*
+• monsters go for the weakest, the biggest threat and whoever just healed
+• answering attacks well raises your share of the rewards; missing them lowers it
+• some attacks only allow ONE answer - read every attack
+• monsters learn your favourite answer and stop letting it work
+• monsters read your best stat and attack around it
+• every floor has a hazard
+• the boss winds up a huge attack - deal enough damage in time to interrupt it
+• the boss changes at 75%, 50% and 25% HP
+• some monsters carry a shield - attack with Haki or a weapon to break it
+• take too long and every monster grows stronger each minute
+• raiders who do nothing for 90s take double damage
+• linked monsters rise again unless both fall within 60s
+• the raid hands you personal duties - fail one and you pay
+[12/12/2026, 8:01:44 AM] [GROUP] ME: !transform Golden boy
+[12/12/2026, 8:01:44 AM] [SCRIPT] !transform Golden boy
+[12/12/2026, 8:01:47 AM] [GROUP] ME: !haki all
+[12/12/2026, 8:01:48 AM] [SCRIPT] !haki all
+[12/12/2026, 8:01:52 AM] [GROUP] ME: !skill
+[12/12/2026, 8:01:52 AM] [SCRIPT] !skill
+[12/12/2026, 8:01:56 AM] [GROUP] ME: !power2
+[12/12/2026, 8:01:56 AM] [SCRIPT] !power2
+[12/12/2026, 8:02:33 AM] [GROUP] ME: !transform Golden boy
+[12/12/2026, 8:02:37 AM] *** ALERT: I cannot see any messages from the raid bot in the group. Fight it yourself and LEAVE THE GROUP within 15 minutes of finishing
+[12/12/2026, 8:02:38 AM] [GROUP] ME: !haki all
+[12/12/2026, 8:02:41 AM] [GROUP] ME: !skill
+[12/12/2026, 8:02:42 AM] [GROUP] Larper: ⚔️ The doors slam shut - *you strike first.*
+⚔️ *ROUND 1 - YOUR ATTACK* (90s · floor 1/7)
+🗿 *#1 Thunderheel Wraith* ▰▰▰▰▰▰▰▰▰▰ 7,920,000/7,920,000
+› Everyone gets *one* attack: *!raid attack #1 <move>* - or team up with *!combo*. It can't attack now - it only *reads* the first 2 attacks (block / evade / counter); the rest land clean.
+⏳ Waiting on: mid
+🎯 Weak point for combos: pin it down - a move in the combo stuns, freezes or slows (SPD debuff).
+[12/12/2026, 8:02:52 AM] [GROUP] ME: !power2
+[12/12/2026, 8:02:58 AM] [GROUP] Larper: ✨ mid activates *Paramecia Awakening: Goru Goru*: STR +283%, DEF +205%, SPD +156% for 5 minutes (1/3 this raid - 5 min rest between). Free action - attack now!
+[12/12/2026, 8:03:03 AM] [GROUP] Larper: 🔥 *BLOODRAGE!* mid deals double damage - and takes +50% - this round.
+[12/12/2026, 8:03:04 AM] [GROUP] Larper: ━━━━━━━━━━━━━━━
+💫 *mid unleashes the Goru Goru no Mi's second power!*
+*Gold Rush* - a storm of gold spears: your next 2 attacks do +40% and can't be blocked.
+
+⏳ Covers: 2 attacks (up to 15 min).
+━━━━━━━━━━━━━━━
+[12/12/2026, 8:03:06 AM] [GROUP] ME: !raid attack Gold rush + Golden Empire – Zenith Steel+ Golden Emperor haki | weapon clock, Xingtian Axe
+[12/12/2026, 8:03:12 AM] [GROUP] Larper: ⚔️ mid used *Gold Rush + Golden Empire: Zenith Steel + Golden Emperor* [Armament + Observation + Conqueror's 👑] | Clock & Xingtian Axe (+1114) on #1 Thunderheel Wraith
+💥 2,328,175,220 damage (9 hits × 156,327,014) (35% Aegis) - 0/7,920,000 HP left
+📊 STR 9,304,961 → attack power 107,073,297
+🔥 Bloodrage - double damage
+🐾 Joy Boy's Drum Bird joins in - +27.29%
+⬇️ STR -12%, DEF -120%, SPD -10%, +4800 bonus HP damage (bypasses DEF)
+👑 mid's Conqueror's Haki overwhelms Thunderheel Wraith: all stats −95%.
+✨ STR +522%, DEF +478%, SPD +399%
+⏱️ Cooldown: Gold Rush 2m 38s, Golden Empire: Zenith Steel 4m 23s, Golden Emperor 3m 30s
+💀 #1 Thunderheel Wraith defeated.
+🗿 *GUARDIAN DOWN!* Thunderheel Wraith has fallen.
+💰 Bounty for the guardian: mid +₿4,800,000
+✅ Floor 1 cleared! Rest for 1:30 - heal up with !raid heal. Floor 2/7 begins automatically, or move on early with !raid advance.
+
+😮‍💨 Resting between floors - floor 2 starts in 90s, or now with !raid advance.
+[12/12/2026, 8:03:53 AM] [GROUP] ME: !raid advance
+[12/12/2026, 8:04:09 AM] [GROUP] Larper: ⏩ mid moves the party on.
+⚔️ Floor 2/7 begins.
+🔁 *GUARDIAN - Floor 2/7: Mirror Sage* (Counter Master, Z-rank)
+It faces your whole party alone and opens with an attack on *EVERYONE*.
+💡 It reads your attacks and hits back - stun or freeze it first, attack while it is busy, and keep your HP up.
+🛡️ *Cover your team:* answer with a block/evade MOVE that has range and add *cover* - e.g. *!block #1 <move> cover* (or *cover Bob, Cid*). One teammate covered per extra point of range.
+🗿 #1 Mirror Sage joins the fight.
+[12/12/2026, 8:04:10 AM] [GROUP] Larper: ⚔️ *ROUND 1 - YOUR ATTACK* (90s · floor 2/7)
+🗿 *#1 Mirror Sage* ▰▰▰▰▰▰▰▰▰▰ 7,920,000/7,920,000
+› Everyone gets *one* attack: *!raid attack #1 <move>* - or team up with *!combo*. It can't attack now - it only *reads* the first 2 attacks (block / evade / counter); the rest land clean.
+⏳ Waiting on: mid
+🎯 Weak point for combos: strike after it has used its read this round.
+[12/12/2026, 8:04:11 AM] [GROUP] ME: !raid attack Gold rush + Golden Empire – Zenith Steel+ Golden Emperor haki | weapon clock, Xingtian Axe
+[12/12/2026, 8:04:15 AM] [GROUP] Larper: ⚔️ mid used *Gold Rush + Golden Empire: Zenith Steel + Golden Emperor* [Armament + Observation + Conqueror's 👑] | Clock & Xingtian Axe (+1114) on #1 Mirror Sage
+💥 2,328,175,220 damage (9 hits × 156,327,014) (35% Aegis) - 0/7,920,000 HP left
+📊 STR 9,304,961 → attack power 107,073,297
+🔥 Bloodrage - double damage
+🐾 Joy Boy's Drum Bird joins in - +27.29%
+⬇️ STR -12%, DEF -120%, SPD -10%, +4800 bonus HP damage (bypasses DEF)
+✨ STR +522%, DEF +478%, SPD +399%
+⏱️ Cooldown: Gold Rush 2m 38s, Golden Empire: Zenith Steel 4m 23s, Golden Emperor 3m 30s
+💀 #1 Mirror Sage defeated.
+🗿 *GUARDIAN DOWN!* Mirror Sage has fallen.
+💰 Bounty for the guardian: mid +₿4,800,000
+✅ Floor 2 cleared! Rest for 1:30 - heal up with !raid heal. Floor 3/7 begins automatically, or move on early with !raid advance.
+
+😮‍💨 Resting between floors - floor 3 starts in 90s, or now with !raid advance.
+[12/12/2026, 8:04:16 AM] [GROUP] ME: !raid advance
+[12/12/2026, 8:04:31 AM] [GROUP] Larper: ⏩ mid moves the party on.
+⚔️ Floor 3/7 begins.
+⚡ *GUARDIAN - Floor 3/7: Blur of the Rift* (Speed Demon, Z-rank)
+It faces your whole party alone and opens with an attack on *EVERYONE*.
+💡 It is blindingly fast - slow it down (SPD debuffs, stuns, freezes) or it will slip most of your attacks.
+🛡️ *Cover your team:* answer with a block/evade MOVE that has range and add *cover* - e.g. *!block #1 <move> cover* (or *cover Bob, Cid*). One teammate covered per extra point of range.
+🗿 #1 Blur of the Rift joins the fight.
+[12/12/2026, 8:04:38 AM] [GROUP] Larper: ⚔️ *ROUND 1 - YOUR ATTACK* (90s · floor 3/7)
+🗿 *#1 Blur of the Rift* ▰▰▰▰▰▰▰▰▰▰ 7,920,000/7,920,000
+› Everyone gets *one* attack: *!raid attack #1 <move>* - or team up with *!combo*. It can't attack now - it only *reads* the first 2 attacks (block / evade / counter); the rest land clean.
+⏳ Waiting on: mid
+🎯 Weak point for combos: pin it down - a move in the combo stuns, freezes or slows (SPD debuff).
+[12/12/2026, 8:04:40 AM] [GROUP] ME: !raid attack Gold rush + Golden Empire – Zenith Steel+ Golden Emperor haki | weapon clock, Xingtian Axe
+[12/12/2026, 8:04:42 AM] [GROUP] Larper: ⚔️ mid used *Gold Rush + Golden Empire: Zenith Steel + Golden Emperor* [Armament + Observation + Conqueror's 👑] | Clock & Xingtian Axe (+1114) on #1 Blur of the Rift
+💥 1,594,643,059 damage (9 hits × 107,073,297) (35% Aegis) - 0/7,920,000 HP left
+📊 STR 9,304,961 → attack power 107,073,297
+⚡ mid's awakening meter is FULL - *!unleash* for full power
+🔥 Bloodrage - double damage
+🐾 Joy Boy's Drum Bird joins in - +27.29%
+⬇️ STR -12%, DEF -120%, SPD -10%, +4800 bonus HP damage (bypasses DEF)
+✨ STR +522%, DEF +478%, SPD +399%
+⏱️ Cooldown: Gold Rush 2m 38s, Golden Empire: Zenith Steel 4m 23s, Golden Emperor 3m 30s
+💀 #1 Blur of the Rift defeated.
+🗿 *GUARDIAN DOWN!* Blur of the Rift has fallen.
+💎 mid looted a Rift Shard from Blur of the Rift.
+💰 Bounty for the guardian: mid +₿4,800,000
+✅ Floor 3 cleared! Rest for 1:30 - heal up with !raid heal. Floor 4/7 begins automatically, or move on early with !raid advance.
+
+😮‍💨 Resting between floors - floor 4 starts in 90s, or now with !raid advance.
+[12/12/2026, 8:04:48 AM] [GROUP] ME: !raid advance
+[12/12/2026, 8:04:49 AM] [GROUP] Larper: ⏩ mid moves the party on.
+⚔️ Floor 4/7 begins.
+🛡️ *GUARDIAN - Floor 4/7: Aegis Colossus* (Iron Bulwark, Z-rank)
+It faces your whole party alone and opens with an attack on *EVERYONE*.
+💡 Huge DEF and quick feet - break it with DEF debuffs, piercing moves, Armament Haki and big team combos.
+🛡️ *Cover your team:* answer with a block/evade MOVE that has range and add *cover* - e.g. *!block #1 <move> cover* (or *cover Bob, Cid*). One teammate covered per extra point of range.
+🗿 #1 Aegis Colossus joins the fight.
+[12/12/2026, 8:04:55 AM] [GROUP] Larper: ⚔️ *ROUND 1 - YOUR ATTACK* (90s · floor 4/7)
+🗿 *#1 Aegis Colossus* ▰▰▰▰▰▰▰▰▰▰ 7,920,000/7,920,000
+› Everyone gets *one* attack: *!raid attack #1 <move>* - or team up with *!combo*. It can't attack now - it only *reads* the first 2 attacks (block / evade / counter); the rest land clean.
+⏳ Waiting on: mid
+🎯 Weak point for combos: crack the armour - every fighter in the combo uses Armament Haki.
+[12/12/2026, 8:04:56 AM] [GROUP] ME: !raid attack Gold rush + Golden Empire – Zenith Steel+ Golden Emperor haki | weapon clock, Xingtian Axe
+[12/12/2026, 8:04:58 AM] [GROUP] Larper: ⚔️ mid used *Gold Rush + Golden Empire: Zenith Steel + Golden Emperor* [Armament + Observation + Conqueror's 👑] | Clock & Xingtian Axe (+1114) on #1 Aegis Colossus
+💥 1,594,643,059 damage (9 hits × 107,073,297) (35% Aegis) - 0/7,920,000 HP left
+📊 STR 9,304,961 → attack power 107,073,297
+🔥 Bloodrage - double damage
+🐾 Joy Boy's Drum Bird joins in - +27.29%
+⬇️ STR -12%, DEF -120%, SPD -10%, +4800 bonus HP damage (bypasses DEF)
+✨ STR +522%, DEF +478%, SPD +399%
+⏱️ Cooldown: Gold Rush 2m 38s, Golden Empire: Zenith Steel 4m 23s, Golden Emperor 3m 30s
+💀 #1 Aegis Colossus defeated.
+🗿 *GUARDIAN DOWN!* Aegis Colossus has fallen.
+💰 Bounty for the guardian: mid +₿4,800,000
+✅ Floor 4 cleared! Rest for 1:30 - heal up with !raid heal. Floor 5/7 begins automatically, or move on early with !raid advance.
+
+😮‍💨 Resting between floors - floor 5 starts in 90s, or now with !raid advance.
+[12/12/2026, 8:05:01 AM] [GROUP] ME: !raid advance
+[12/12/2026, 8:05:04 AM] [GROUP] Larper: ⏩ mid moves the party on.
+⚔️ Floor 5/7 begins.
+🪓 *GUARDIAN - Floor 5/7: Rage of the Deep* (Berserker, Z-rank)
+It faces your whole party alone and opens with an attack on *EVERYONE*.
+💡 Raw power, two-hit swings - cover each other with ranged blocks and heal between its attacks.
+🛡️ *Cover your team:* answer with a block/evade MOVE that has range and add *cover* - e.g. *!block #1 <move> cover* (or *cover Bob, Cid*). One teammate covered per extra point of range.
+🗿 #1 Rage of the Deep joins the fight.
+[12/12/2026, 8:05:13 AM] [GROUP] Larper: ⚔️ *ROUND 1 - YOUR ATTACK* (90s · floor 5/7)
+🗿 *#1 Rage of the Deep* ▰▰▰▰▰▰▰▰▰▰ 7,920,000/7,920,000
+› Everyone gets *one* attack: *!raid attack #1 <move>* - or team up with *!combo*. It can't attack now - it only *reads* the first 2 attacks (block / evade / counter); the rest land clean.
+⏳ Waiting on: mid
+🎯 Weak point for combos: out-wait the rage - charge the combo at least once.
+[12/12/2026, 8:05:47 AM] [GROUP] ME: !raid attack Gold rush + Golden Empire – Zenith Steel+ Golden Emperor haki | weapon clock, Xingtian Axe
+[12/12/2026, 8:05:49 AM] [GROUP] Larper: ⚔️ mid used *Gold Rush + Golden Empire: Zenith Steel + Golden Emperor* [Armament + Observation + Conqueror's 👑] | Clock & Xingtian Axe (+1114) on #1 Rage of the Deep
+💥 1,717,307,910 damage (9 hits × 107,073,297) (30% Aegis) - 0/7,920,000 HP left
+📊 STR 9,304,961 → attack power 107,073,297
+🔥 Bloodrage - double damage
+🐾 Joy Boy's Drum Bird joins in - +27.29%
+⬇️ STR -12%, DEF -120%, SPD -10%, +4800 bonus HP damage (bypasses DEF)
+✨ STR +522%, DEF +478%, SPD +399%
+⏱️ Cooldown: Gold Rush 2m 38s, Golden Empire: Zenith Steel 4m 23s, Golden Emperor 3m 30s
+💀 #1 Rage of the Deep defeated.
+🗿 *GUARDIAN DOWN!* Rage of the Deep has fallen.
+💰 Bounty for the guardian: mid +₿4,800,000
+✅ Floor 5 cleared! Rest for 1:30 - heal up with !raid heal. Floor 6/7 begins automatically, or move on early with !raid advance.
+
+😮‍💨 Resting between floors - floor 6 starts in 90s, or now with !raid advance.
+[12/12/2026, 8:08:45 AM] [DM] ⚔️ Raid R12346 is ready in *Raid Base*.
+Join the raid group:
+https://chat.whatsapp.com/D4NL6IGowzh9OhiHKo1iO2
+
+Use !raid status and !raid attack in the raid group. Your original island and group will be restored when it ends.
+[12/12/2026, 8:08:46 AM] --- using raid group 120363431322641454@g.us ---
+[12/12/2026, 8:08:46 AM] --- waiting to be let into the group ---
+[12/12/2026, 8:08:46 AM] --- in the group, 0s after the link ---
+[12/12/2026, 8:08:53 AM] [GROUP] Larper: You are not in an active raid. Start one with !raid start @player1 @player2 @player3 @player4.
+[12/12/2026, 8:09:02 AM] [GROUP] ME: !haki all
+[12/12/2026, 8:09:02 AM] [SCRIPT] !haki all
+[12/12/2026, 8:09:06 AM] [GROUP] ME: !skill
+[12/12/2026, 8:09:06 AM] [SCRIPT] !skill
+[12/12/2026, 8:09:09 AM] [GROUP] ME: !power2
+[12/12/2026, 8:09:09 AM] [SCRIPT] !power2
+[12/12/2026, 8:09:11 AM] [GROUP] ME: !transform Golden boy
+[12/12/2026, 8:09:11 AM] [SCRIPT] !transform Golden boy
+[12/12/2026, 8:09:28 AM] [GROUP] Larper: 🔥 Haki for this fight: 🛡️ Armament · 👁️ Observation · 👑 Conqueror's release · 🖤 Conqueror's coat - it goes into every attack and answer until the fight ends.
+Turn one off: *!haki off <arm|obs|conq|coat>* · everything: *!haki off*
+[12/12/2026, 8:09:36 AM] [GROUP] Larper: 📩 *!skill* works in my DM number (https://wa.me/2349018686039) only - send it there privately (this keeps the groups clean).
+[12/12/2026, 8:09:38 AM] [GROUP] Larper: 💫 *Your second battle power*
+💫 *Gold Rush* (Goru Goru no Mi) - a storm of gold spears: your next 2 attacks do +40% and can't be blocked.
+
+Use *!power2* during a battle or raid. Each slot is separate: once per battle (raids: every 8 min). Powers and their marks pause during prepared 2FA exchanges.
+[12/12/2026, 8:09:39 AM] [GROUP] Larper: ⚔️ PvP commands only work in the WhatsApp group for the island where your character is currently located.
+[12/12/2026, 8:10:12 AM] [GROUP] ME: !raid attack Gold Rush + Golden Empire: Zenith Steel + Golden Emperor haki | weapon Xingtian Axe, Clock
+[12/12/2026, 8:10:12 AM] [SCRIPT] !raid attack Gold Rush + Golden Empire: Zenith Steel + Golden Emperor haki | weapon Xingtian Axe, Clock

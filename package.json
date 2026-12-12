@@ -1,0 +1,15 @@
+{
+  "name": "raids",
+  "version": "1.0.0",
+  "description": "",
+  "main": "raid.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "dependencies": {
+    "qrcode-terminal": "^0.12.0",
+    "whatsapp-web.js": "^1.34.8"
+  }
+}
