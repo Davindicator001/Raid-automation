@@ -5,6 +5,20 @@ const { Client, LocalAuth } = require('whatsapp-web.js');
 const qrcode = require('qrcode-terminal');
 
 const LEARN_MODE = false; // true = only print what the script sees, send nothing
+const chromeArg = process.argv.find((arg) => arg === '--chrome' || arg.startsWith('--chrome='));
+const chromeMode = Boolean(chromeArg);
+const explicitChromePath = chromeArg && chromeArg.startsWith('--chrome=') ? chromeArg.slice('--chrome='.length) : null;
+const termuxPrefix = process.env.PREFIX && process.env.PREFIX.includes('com.termux') ? process.env.PREFIX : null;
+const termuxChromePath = termuxPrefix && [
+  path.join(termuxPrefix, 'bin', 'headless_shell'),
+  path.join(termuxPrefix, 'bin', 'chromium'),
+  path.join(termuxPrefix, 'bin', 'chromium-browser'),
+].find((candidate) => fs.existsSync(candidate));
+const chromePath = explicitChromePath || process.env.CHROME_PATH || termuxChromePath;
+
+if (chromeMode && termuxPrefix && !chromePath) {
+  throw new Error('Termux Chromium was not found. Install the Termux Chromium package or set CHROME_PATH.');
+}
 
 // ============ RAIDS (DM with the raid bot) ============
 const RAID = {
@@ -64,11 +78,17 @@ const STATE_FILE = path.join(__dirname, 'raid-state.json');
 
 const client = new Client({
   authStrategy: new LocalAuth({ clientId: 'gather' }), // same saved login as before, no new QR needed
-  puppeteer: {
-    headless: false,
-    executablePath: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-    args: ['--no-sandbox'],
-  },
+  puppeteer: chromeMode
+    ? {
+      headless: true,
+      ...(chromePath ? { executablePath: chromePath } : {}),
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+    }
+    : {
+      headless: false,
+      executablePath: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+      args: ['--no-sandbox'],
+    },
 });
 
 const stamp = () => new Date().toLocaleTimeString();
@@ -245,13 +265,12 @@ async function waitUntilInGroup(id, gid) {
   const r = raids[id];
   const t0 = Date.now();
   let warned = false;
-  while (Date.now() - t0 < RAID.maxWaitForGroupMs) {
+  while (Date.now() - t0 < RAID.maxRaidMs) {
     if (r.ended || r.fight.halted) return false;
     if (!warned && Date.now() - t0 > RAID.joinAlertMs) {
       warned = true;
-      alertMe(id, 'the bot sent the raid link but I am still not in the raid group. Check it. I will keep waiting a bit longer', false);
+      alertMe(id, 'the invite was submitted but I am not in the raid group yet. It may need admin approval; I will keep checking and start fighting once admitted', false);
     }
-    if (r.fight.lastBotMsgAt) return true; // the bot is talking to me, so I am in
     if (await amInGroup(gid)) return true;
     await new Promise((res) => setTimeout(res, 3000));
   }
@@ -266,15 +285,12 @@ async function setRaidGroup(id, gid, how) {
   console.log(`[${stamp()}] raid ${id}: ${how} raid group ${gid}`);
   writeLog(`${id}.txt`, `--- ${how} raid group ${gid} ---`);
   if (how === 'joined (by hand)') return startFight(id);
-  // An invite lookup can return the group before WhatsApp has admitted this account.
   r.fight.lastBotMsgAt = 0;
-  console.log(`[${stamp()}] raid ${id}: confirming group membership before starting...`);
-  writeLog(`${id}.txt`, '--- waiting to be let into the group ---');
+  console.log(`[${stamp()}] raid ${id}: waiting for invite admission or manual join...`);
+  writeLog(`${id}.txt`, '--- waiting for invite admission or manual join ---');
   const ok = await waitUntilInGroup(id, gid);
   if (!ok) {
-    delete groupToRaid[gid];
-    r.groupId = null;
-    if (!r.ended && !r.fight.halted) alertMe(id, 'I could not confirm I am in the raid group. Check it yourself and LEAVE IT within 15 minutes of finishing');
+    if (!r.ended && !r.fight.halted) alertMe(id, 'I could not confirm group membership. Check the raid and leave the group manually if you joined');
     return;
   }
   console.log(`[${stamp()}] raid ${id}: I am in the group now (${Math.round((Date.now() - r.joinedAt) / 1000)}s after the link)`);
@@ -292,6 +308,25 @@ async function findGroupByName(name) {
     if (amInChat(c)) return c.id._serialized;
   }
   return null;
+}
+
+async function watchForManualJoin(id, room) {
+  const r = raids[id];
+  if (!r || !room) return;
+  const startedAt = Date.now();
+  while (afkEnabled && !r.ended && !r.fight.started && Date.now() - startedAt < RAID.maxRaidMs) {
+    try {
+      const gid = await findGroupByName(room);
+      if (gid) {
+        r.late = Date.now() - r.firstReadyAt > 15 * 1000;
+        await setRaidGroup(id, gid, 'joined (by hand)');
+        return;
+      }
+    } catch (err) {
+      /* page busy, try again */
+    }
+    await sleep(5000);
+  }
 }
 
 async function manualJoin(id, room) {
@@ -323,47 +358,42 @@ async function manualJoin(id, room) {
 
 async function joinRaidGroup(id, code) {
   try {
-    const res = await client.acceptInvite(code);
-    const gid = typeof res === 'string' ? res : res && res._serialized;
-    if (gid) {
-      await setRaidGroup(id, gid, 'invite accepted');
-      return;
-    }
-  } catch (err) {
-    console.log(`[${stamp()}] raid ${id}: library invite join failed (${(err && (err.message || err.name)) || err}); trying the invite link directly...`);
-  }
-
-  try {
-    const info = await client.getInviteInfo(code);
-    const gid = info && info.id && (typeof info.id === 'string' ? info.id : info.id._serialized || info.id.$1);
-    if (!gid) throw new Error(`invite info had no group id: ${JSON.stringify(info).slice(0, 400)}`);
-    if (!(await amInGroup(gid))) {
-      const invitePage = await client.pupBrowser.newPage();
-      try {
-        await invitePage.goto(`https://chat.whatsapp.com/${encodeURIComponent(code)}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
-        await invitePage.waitForFunction(() =>
-          [...document.querySelectorAll('button,[role="button"]')].some((button) => /join (the )?(group|chat)/i.test(button.innerText || button.getAttribute('aria-label') || '')),
-          { timeout: 30000 },
-        );
-        await invitePage.evaluate(() => {
-          const button = [...document.querySelectorAll('button,[role="button"]')]
-            .find((element) => /join (the )?(group|chat)/i.test(element.innerText || element.getAttribute('aria-label') || ''));
-          if (!button) throw new Error('Join group button disappeared');
-          button.click();
-        });
-        const joinedAt = Date.now();
-        while (Date.now() - joinedAt < RAID.maxWaitForGroupMs && !(await amInGroup(gid))) await sleep(3000);
-        if (!(await amInGroup(gid))) throw new Error('WhatsApp did not confirm group membership after clicking the invite');
-      } finally {
-        await invitePage.close().catch(() => { });
+    const result = await client.pupPage.evaluate(async (inviteCode) => {
+      const inviteInfo = await window.require('WAWebGroupQueryJob').queryGroupInvite(inviteCode);
+      let inviteJob = window.require('WAWebGroupInviteJob');
+      if (!inviteJob) {
+        const inviteLoader = window.require('WAWebGroupInviteLinkDrawerLoadable');
+        if (!inviteLoader || typeof inviteLoader.requireBundle !== 'function') {
+          throw new Error('WhatsApp invite bundle loader is unavailable');
+        }
+        await inviteLoader.requireBundle();
+        inviteJob = window.require('WAWebGroupInviteJob');
       }
-    }
-    await setRaidGroup(id, gid, 'invite link');
+      if (!inviteJob || typeof inviteJob.joinGroupViaInvite !== 'function') {
+        throw new Error('WhatsApp invite join method is unavailable after loading its bundle');
+      }
+      const response = await inviteJob.joinGroupViaInvite(inviteCode, inviteInfo.membershipApprovalMode);
+      const groupId = inviteInfo.id && (inviteInfo.id._serialized || inviteInfo.id.$1);
+      const joinedId = response && response.gid && (response.gid._serialized || response.gid.$1);
+      return joinedId || groupId;
+    }, code);
+    if (!result) throw new Error('WhatsApp returned no group ID for the invite');
+    await setRaidGroup(id, result, 'invite request submitted');
     return;
-  } catch (err2) {
-    console.error(`[${stamp()}] raid ${id}: invite-link fallback failed: ${(err2 && (err2.message || err2.name)) || err2}`);
+  } catch (err) {
+    console.error(`[${stamp()}] raid ${id}: invite request failed: ${(err && (err.message || err.name)) || err}`);
+    try {
+      const info = await client.getInviteInfo(code);
+      const gid = info && info.id && (typeof info.id === 'string' ? info.id : info.id._serialized || info.id.$1);
+      if (gid) {
+        await setRaidGroup(id, gid, 'waiting after invite error');
+        return;
+      }
+    } catch (lookupErr) {
+      console.error(`[${stamp()}] raid ${id}: could not resolve invite group: ${(lookupErr && (lookupErr.message || lookupErr.name)) || lookupErr}`);
+    }
   }
-  alertMe(id, 'could not join or confirm the raid group from its invite link. Check the WhatsApp invite page, and leave the group yourself within 15 minutes of finishing');
+  alertMe(id, 'could not submit the invite request or resolve the group. Join manually if needed; I will continue checking once the group is known');
 }
 
 async function leaveRaidGroup(id, attempt = 1) {
@@ -748,6 +778,7 @@ async function handleRaid(msg, chat) {
         console.log(`[${stamp()}] raid ${id}: AFK mode is off; not joining automatically`);
       } else if (link) {
         r.joining = true;
+        if (room) watchForManualJoin(id, room[1]);
         joinRaidGroup(id, link[1]);
       } else {
         console.log(`[${stamp()}] raid ${id}: no invite link in the message`);
@@ -796,6 +827,24 @@ function recordingNow() {
   return Date.now() < dmRecordUntil || (cur && !cur.ended);
 }
 
+async function isSelfChatId(chatId) {
+  const selfId = client.info && client.info.wid && client.info.wid._serialized;
+  if (!selfId || !chatId) return false;
+  if (chatId === selfId) return true;
+  const selfUser = selfId.split('@')[0];
+  const chatUser = chatId.split('@')[0];
+  if (selfUser === chatUser && /^\d+$/.test(selfUser)) return true;
+  try {
+    const [selfAliases, chatAliases] = await client.getContactLidAndPhone([selfId, chatId]);
+    const selfIds = new Set([selfId, selfAliases && selfAliases.lid, selfAliases && selfAliases.pn].filter(Boolean));
+    return [chatId, chatAliases && chatAliases.lid, chatAliases && chatAliases.pn]
+      .filter(Boolean)
+      .some((id) => selfIds.has(id));
+  } catch (err) {
+    return false;
+  }
+}
+
 // ---------------- WIRING ----------------
 client.on('qr', (qr) => qrcode.generate(qr, { small: true }));
 client.on('ready', async () => {
@@ -836,14 +885,12 @@ client.on('message_create', async (msg) => {
       return;
     }
 
-    const selfChatId = client.info && client.info.wid._serialized;
-    if (msg.fromMe && selfChatId && remote === selfChatId) {
-      const command = (msg.body || '').trim().toLowerCase();
-      if (command === 'afk on' || command === 'afk off') {
-        const enabled = command === 'afk on';
-        setAfkMode(enabled);
-        await client.sendMessage(selfChatId, `AFK mode is now ${enabled ? 'ON' : 'OFF'}.`);
-      }
+    const command = (msg.body || '').trim().toLowerCase();
+    if ((command === 'afk on' || command === 'afk off') && await isSelfChatId(msg.fromMe ? (msg.to || remote) : (msg.from || remote))) {
+      const enabled = command === 'afk on';
+      setAfkMode(enabled);
+      const commandChatId = msg.fromMe ? (msg.to || remote) : remote;
+      await client.sendMessage(commandChatId, `AFK mode is now ${enabled ? 'ON' : 'OFF'}.`);
       return;
     }
 

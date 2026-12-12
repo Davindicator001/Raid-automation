@@ -1,3 +1,9 @@
-2026/12/12-08:07:25.952 4544 Reusing MANIFEST C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default\Local Storage\leveldb/MANIFEST-000001
-2026/12/12-08:07:25.955 4544 Recovering log #7
-2026/12/12-08:07:25.964 4544 Reusing old log C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default\Local Storage\leveldb/000007.log 
+2026/12/12-10:56:53.194 493c Reusing MANIFEST C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default\Local Storage\leveldb/MANIFEST-000001
+2026/12/12-10:56:53.200 493c Recovering log #10
+2026/12/12-10:56:53.213 493c Reusing old log C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default\Local Storage\leveldb/000010.log 
+2026/12/12-11:01:45.376 493c Level-0 table #14: started
+2026/12/12-11:01:45.388 493c Level-0 table #14: 14269 bytes OK
+2026/12/12-11:01:45.392 493c Delete type=0 #10
+2026/12/12-11:10:12.019 3c7c Level-0 table #16: started
+2026/12/12-11:10:12.032 3c7c Level-0 table #16: 11962 bytes OK
+2026/12/12-11:10:12.036 3c7c Delete type=0 #13

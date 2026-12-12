@@ -1,0 +1,17 @@
+[12/12/2026, 10:59:40 AM] [DM] ⚠️ *Under-strength party.* This Z-rank raid is meant for 3 T10s or 9 T9s. Your party is well below that, so the monsters hit about 1.6× harder (their HP stays the same). You can still try.
+
+⏳ Raid R12421 rolled *Z-rank* and is queued. All four raid groups are occupied; your party is reserved until the next room opens. The Raid Key has been used. Use !raid status to check the queue.
+[12/12/2026, 11:01:10 AM] [DM] ⚔️ Raid R12421 is ready in *Raid Base*.
+Join the raid group:
+https://chat.whatsapp.com/D4NL6IGowzh9OhiHKo1iO2
+
+Use !raid status and !raid attack in the raid group. Your original island and group will be restored when it ends.
+[12/12/2026, 11:01:44 AM] *** ALERT: could not join or confirm the raid group from its invite link. Check the WhatsApp invite page, and leave the group yourself within 15 minutes of finishing
+[12/12/2026, 11:09:10 AM] --- ended by the script: this raid ran longer than 8 minutes, something is wrong ---
+[12/12/2026, 11:09:10 AM] *** ALERT: this raid ran longer than 8 minutes, something is wrong. Leaving the raid group now
+[12/12/2026, 11:09:14 AM] *** ALERT: no raid group is known for this raid. Check whether you are still in it and LEAVE IT YOURSELF within 15 minutes
+[12/12/2026, 11:11:05 AM] [DM] ⚔️ Raid R12421 is ready in *Raid Base*.
+Join the raid group:
+https://chat.whatsapp.com/D4NL6IGowzh9OhiHKo1iO2
+
+Use !raid status and !raid attack in the raid group. Your original island and group will be restored when it ends.

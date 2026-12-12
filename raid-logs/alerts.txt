@@ -5,3 +5,6 @@
 [12/12/2026, 8:02:37 AM] R12346: I cannot see any messages from the raid bot in the group. Fight it yourself and LEAVE THE GROUP within 15 minutes of finishing
 [12/12/2026, 8:48:56 AM] R12363: the bot may be asking for an answer: 👑⚡ *Zenith, the World That Ends unleashes Conqueror's Haki!* mid stands firm with Conqueror's of their own. 🛡️ *ROUND 1 - ITS ATTACK* 🚨 *INCOMING ATTACK - 👑 #1 Zenith, the World That Ends* 🎯 Targ
 [12/12/2026, 8:49:05 AM] R12363: this raid ran longer than 8 minutes, something is wrong. Leaving the raid group now
+[12/12/2026, 11:01:44 AM] R12421: could not join or confirm the raid group from its invite link. Check the WhatsApp invite page, and leave the group yourself within 15 minutes of finishing
+[12/12/2026, 11:09:10 AM] R12421: this raid ran longer than 8 minutes, something is wrong. Leaving the raid group now
+[12/12/2026, 11:09:14 AM] R12421: no raid group is known for this raid. Check whether you are still in it and LEAVE IT YOURSELF within 15 minutes

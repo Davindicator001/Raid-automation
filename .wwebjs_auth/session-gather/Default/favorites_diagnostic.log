@@ -47,3 +47,33 @@
 2026-12-12 07:37:01.228: [INFO] BookmarkModelLoaded, ids_reassigned: 0
 2026-12-12 07:37:01.228: [INFO] BookmarksLoadDropped droppedNodes=0
 2026-12-12 07:37:01.228: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-12 09:41:33.369: [INFO] CurrentProfilePath: C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default
+2026-12-12 09:41:33.369: [INFO] Profiles total count: 1
+2026-12-12 09:41:33.369: [INFO] Profile: name=Profile 1 path=C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default lastActive=2026-12-12T07:38:07.072Z
+2026-12-12 09:41:33.369: [INFO] LastUsedProfileDir: C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default
+2026-12-12 09:41:33.369: [INFO] MostRecentlyActiveProfile: name=Profile 1 path=C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default lastActive=2026-12-12T07:38:07.072Z
+2026-12-12 09:41:33.369: [INFO] VisibilityChanged: 0
+2026-12-12 09:41:33.468: [INFO] OnDoneLoading sync enabled: 0
+2026-12-12 09:41:33.468: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-12-12 09:41:33.468: [INFO] BookmarksLoadDropped droppedNodes=0
+2026-12-12 09:41:33.468: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-12 09:56:52.408: [INFO] CurrentProfilePath: C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default
+2026-12-12 09:56:52.408: [INFO] Profiles total count: 1
+2026-12-12 09:56:52.408: [INFO] Profile: name=Profile 1 path=C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default lastActive=2026-12-12T09:41:39.258Z
+2026-12-12 09:56:52.408: [INFO] LastUsedProfileDir: C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default
+2026-12-12 09:56:52.408: [INFO] MostRecentlyActiveProfile: name=Profile 1 path=C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default lastActive=2026-12-12T09:41:39.258Z
+2026-12-12 09:56:52.408: [INFO] VisibilityChanged: 0
+2026-12-12 09:56:52.506: [INFO] OnDoneLoading sync enabled: 0
+2026-12-12 09:56:52.506: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-12-12 09:56:52.506: [INFO] BookmarksLoadDropped droppedNodes=0
+2026-12-12 09:56:52.506: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
+2026-12-12 10:22:36.612: [INFO] CurrentProfilePath: C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default
+2026-12-12 10:22:36.612: [INFO] Profiles total count: 1
+2026-12-12 10:22:36.612: [INFO] Profile: name=Profile 1 path=C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default lastActive=2026-12-12T10:09:47.215Z
+2026-12-12 10:22:36.612: [INFO] LastUsedProfileDir: C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default
+2026-12-12 10:22:36.612: [INFO] MostRecentlyActiveProfile: name=Profile 1 path=C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default lastActive=2026-12-12T10:09:47.215Z
+2026-12-12 10:22:36.612: [INFO] VisibilityChanged: 0
+2026-12-12 10:22:36.713: [INFO] OnDoneLoading sync enabled: 0
+2026-12-12 10:22:36.713: [INFO] BookmarkModelLoaded, ids_reassigned: 0
+2026-12-12 10:22:36.713: [INFO] BookmarksLoadDropped droppedNodes=0
+2026-12-12 10:22:36.713: [INFO] BookmarksSnapshot Startup total=0 bar=0 other=0 mobile=0 showBar=0 showBarNTP=1
