@@ -1132,6 +1132,7 @@ client.on('code', (code) => {
   console.log(`\n[${stamp()}] ========================================`);
   console.log(`[${stamp()}] WHATSAPP PAIRING CODE: ${formatted}`);
   console.log(`[${stamp()}] On your phone: WhatsApp -> Linked Devices -> Link a Device -> Link with phone number instead`);
+  console.log(`[${stamp()}] Tip: Keep Termux awake (Split Screen or Termux wake-lock) while WhatsApp says "Logging in..."`);
   console.log(`[${stamp()}] ========================================\n`);
 });
 
@@ -1164,6 +1165,10 @@ client.on('auth_failure', (msg) => {
 
 client.on('disconnected', (reason) => {
   console.error(`[${stamp()}] WhatsApp disconnected: ${reason}`);
+});
+
+client.on('change_state', (state) => {
+  console.log(`[${stamp()}] WhatsApp state: ${state}`);
 });
 
 client.on('ready', async () => {
@@ -1250,12 +1255,19 @@ const startupWatch = setInterval(() => {
   if (!sawBrowser && client.pupPage) {
     sawBrowser = true;
     console.log(`[${stamp()}] Browser launched (${((Date.now() - bootStartedAt) / 1000).toFixed(1)}s), loading WhatsApp Web...`);
-    if (debugMode && !pageDebugHooked) {
+    if (!pageDebugHooked) {
       pageDebugHooked = true;
-      client.pupPage.on('pageerror', (e) => console.error(`[${stamp()}] [PAGE ERROR]`, e.message));
-      client.pupPage.on('console', (m) => {
-        if (m.type() === 'error') console.error(`[${stamp()}] [BROWSER CONSOLE]`, m.text());
-      });
+      client.pupPage.on('crash', () => console.error(`[${stamp()}] Browser tab crashed! Try --no-single-process if on Termux.`));
+      client.pupPage.on('close', () => console.error(`[${stamp()}] Browser tab closed.`));
+      if (client.pupBrowser) {
+        client.pupBrowser.on('disconnected', () => console.error(`[${stamp()}] Chromium browser disconnected.`));
+      }
+      if (debugMode) {
+        client.pupPage.on('pageerror', (e) => console.error(`[${stamp()}] [PAGE ERROR]`, e.message));
+        client.pupPage.on('console', (m) => {
+          if (m.type() === 'error') console.error(`[${stamp()}] [BROWSER CONSOLE]`, m.text());
+        });
+      }
     }
   }
   if (!sawAuthPrompt && Date.now() - lastStartupLogAt >= 15000) {
