@@ -23,7 +23,11 @@ function getArgValue(flag) {
 
 const chromeArgValue = getArgValue('--chrome');
 const isWindows = process.platform === 'win32';
+const isTermux = Boolean(process.env.PREFIX && process.env.PREFIX.includes('com.termux')) || process.platform === 'android';
 const chromeMode = Boolean(chromeArgValue) || !isWindows;
+const debugMode = Boolean(getArgValue('--debug'));
+const freshSession = Boolean(getArgValue('--fresh'));
+const noSingleProcess = Boolean(getArgValue('--no-single-process'));
 const pairArgValue = getArgValue('--pair') || getArgValue('--phone');
 const envPairPhone = process.env.PAIR_PHONE ? process.env.PAIR_PHONE.replace(/\D/g, '') : '';
 const pairPhone = typeof pairArgValue === 'string' ? pairArgValue.replace(/\D/g, '') : envPairPhone;
@@ -32,7 +36,7 @@ const pairRequested = Boolean(pairArgValue) || Boolean(pairPhone);
 function resolveChromeExecutable(inputPath) {
   const names = isWindows
     ? ['chrome.exe', 'msedge.exe', 'chromium.exe', 'headless_shell.exe']
-    : ['headless_shell', 'chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', 'chrome'];
+    : ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', 'chrome', 'headless_shell'];
 
   const findInDir = (dir) => {
     const dirsToCheck = [dir, path.join(dir, 'bin')];
@@ -71,9 +75,9 @@ function resolveChromeExecutable(inputPath) {
   const termuxPrefix = process.env.PREFIX && process.env.PREFIX.includes('com.termux') ? process.env.PREFIX : null;
   const candidates = [
     ...(termuxPrefix ? [
-      path.join(termuxPrefix, 'bin', 'headless_shell'),
       path.join(termuxPrefix, 'bin', 'chromium'),
       path.join(termuxPrefix, 'bin', 'chromium-browser'),
+      path.join(termuxPrefix, 'bin', 'headless_shell'),
     ] : []),
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser',
@@ -167,6 +171,17 @@ fs.mkdirSync(LOG_DIR, { recursive: true });
 const STATE_FILE = path.join(__dirname, 'raid-state.json');
 
 const AUTH_SESSION_DIR = path.join(__dirname, '.wwebjs_auth', 'session-gather');
+if (freshSession) {
+  try {
+    fs.rmSync(AUTH_SESSION_DIR, { recursive: true, force: true });
+    console.log('[startup] Cleared saved browser session (--fresh).');
+  } catch (err) {
+    console.error('[startup] Could not clear session:', err.message);
+  }
+}
+if (!isWindows && fs.existsSync(path.join(AUTH_SESSION_DIR, 'Edge Wallet'))) {
+  console.warn('[startup] Warning: .wwebjs_auth/session-gather contains a Windows Microsoft Edge profile. On Termux/Linux this can freeze Chromium; run with --fresh (and --pair <phone>) if it hangs.');
+}
 for (const lockName of ['SingletonLock', 'SingletonSocket', 'SingletonCookie', 'lockfile']) {
   try {
     fs.rmSync(path.join(AUTH_SESSION_DIR, lockName), { force: true });
@@ -176,9 +191,37 @@ for (const lockName of ['SingletonLock', 'SingletonSocket', 'SingletonCookie', '
 }
 
 const useHeadlessShell = Boolean(chromePath && path.basename(chromePath).toLowerCase().includes('headless_shell'));
+const useSingleProcess = isTermux && !noSingleProcess;
+const chromeArgs = [
+  '--no-sandbox',
+  '--disable-setuid-sandbox',
+  '--no-zygote',
+  '--disable-dev-shm-usage',
+  '--disable-gpu',
+  '--disable-accelerated-2d-canvas',
+  ...(useSingleProcess ? ['--single-process'] : []),
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--disable-extensions',
+  '--disable-background-networking',
+  '--disable-sync',
+  '--disable-translate',
+  '--disable-default-apps',
+  '--disable-component-update',
+  '--disable-background-timer-throttling',
+  '--disable-backgrounding-occluded-windows',
+  '--disable-renderer-backgrounding',
+  '--mute-audio',
+  '--metrics-recording-only',
+  '--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints',
+];
+
 const client = new Client({
   authStrategy: new LocalAuth({ clientId: 'gather' }), // same saved login as before, no new QR needed
-  authTimeoutMs: 120000, // allow slower mobile/UserLAnd startups without timing out
+  authTimeoutMs: 120000, // allow slower mobile/Termux/UserLAnd startups without timing out
+  ...(chromeMode ? {
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  } : {}),
   ...(pairPhone ? {
     pairWithPhoneNumber: {
       phoneNumber: pairPhone,
@@ -190,28 +233,10 @@ const client = new Client({
     ? {
       headless: useHeadlessShell ? 'shell' : true,
       ...(chromePath ? { executablePath: chromePath } : {}),
+      ...(debugMode ? { dumpio: true } : {}),
       protocolTimeout: 120000,
-      timeout: 120000,
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        '--disable-gpu',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--disable-extensions',
-        '--disable-background-networking',
-        '--disable-sync',
-        '--disable-translate',
-        '--disable-default-apps',
-        '--disable-component-update',
-        '--disable-background-timer-throttling',
-        '--disable-backgrounding-occluded-windows',
-        '--disable-renderer-backgrounding',
-        '--mute-audio',
-        '--metrics-recording-only',
-        '--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints',
-      ],
+      timeout: 90000,
+      args: chromeArgs,
     }
     : {
       headless: false,
@@ -1101,6 +1126,7 @@ client.on('loading_screen', (percent, message) => {
 });
 
 client.on('code', (code) => {
+  sawAuthPrompt = true;
   const clean = String(code || '').trim();
   const formatted = clean.length === 8 ? `${clean.slice(0, 4)} ${clean.slice(4)}` : clean;
   console.log(`\n[${stamp()}] ========================================`);
@@ -1110,6 +1136,7 @@ client.on('code', (code) => {
 });
 
 client.on('qr', (qr) => {
+  sawAuthPrompt = true;
   if (pairingActive) return;
   if (pairRequested && !pairPhone) {
     if (!awaitingPairPhone) {
@@ -1140,6 +1167,7 @@ client.on('disconnected', (reason) => {
 });
 
 client.on('ready', async () => {
+  if (typeof stopStartupWatch === 'function') stopStartupWatch();
   const bootSecs = ((Date.now() - bootStartedAt) / 1000).toFixed(1);
   console.log(`[${stamp()}] Client ready in ${bootSecs}s. LEARN_MODE = ${LEARN_MODE}`);
   const selfChatId = client.info && client.info.wid && client.info.wid._serialized;
@@ -1214,11 +1242,50 @@ process.on('unhandledRejection', (err) => {
   console.error(`[${stamp()}] Unhandled error:`, err && err.message ? err.message : err);
 });
 
-console.log(`[${stamp()}] Starting raid bot (mode: ${chromeMode ? 'headless chrome' : 'desktop edge'}${chromePath ? `, path: ${chromePath}` : ''})...`);
+let sawBrowser = false;
+let sawAuthPrompt = false;
+let lastStartupLogAt = Date.now();
+let pageDebugHooked = false;
+const startupWatch = setInterval(() => {
+  if (!sawBrowser && client.pupPage) {
+    sawBrowser = true;
+    console.log(`[${stamp()}] Browser launched (${((Date.now() - bootStartedAt) / 1000).toFixed(1)}s), loading WhatsApp Web...`);
+    if (debugMode && !pageDebugHooked) {
+      pageDebugHooked = true;
+      client.pupPage.on('pageerror', (e) => console.error(`[${stamp()}] [PAGE ERROR]`, e.message));
+      client.pupPage.on('console', (m) => {
+        if (m.type() === 'error') console.error(`[${stamp()}] [BROWSER CONSOLE]`, m.text());
+      });
+    }
+  }
+  if (!sawAuthPrompt && Date.now() - lastStartupLogAt >= 15000) {
+    lastStartupLogAt = Date.now();
+    const elapsed = Math.round((Date.now() - bootStartedAt) / 1000);
+    let urlInfo = '';
+    try {
+      if (client.pupPage && !client.pupPage.isClosed()) urlInfo = ` (url: ${client.pupPage.url()})`;
+    } catch (err) {
+      /* ignore */
+    }
+    console.log(`[${stamp()}] Still starting (${elapsed}s elapsed, stage: ${sawBrowser ? 'waiting for WhatsApp Web' : 'launching Chromium'})${urlInfo}...`);
+  }
+}, 2000);
+
+function stopStartupWatch() {
+  clearInterval(startupWatch);
+}
+
+console.log(`[${stamp()}] Starting raid bot (mode: ${chromeMode ? (isTermux ? 'termux headless chrome' : 'headless chrome') : 'desktop edge'}${chromePath ? `, path: ${chromePath}` : ''}${useSingleProcess ? ', single-process' : ''})...`);
 client.initialize().catch((err) => {
-  console.error(`[${stamp()}] Failed to start WhatsApp client:`, err && err.message ? err.message : err);
+  stopStartupWatch();
+  const msg = err && err.message ? err.message : String(err);
+  console.error(`[${stamp()}] Failed to start WhatsApp client:`, msg);
   if (chromeMode) {
-    console.error('Tip: Verify your Chromium binary path with: node raid.js --chrome /path/to/chromium');
+    console.error('Troubleshooting:');
+    console.error('  1. Verify Chromium path: node raid.js --chrome /path/to/chromium');
+    console.error('  2. Kill leftover Chromium processes (e.g. killall -9 chromium chromium-browser headless_shell)');
+    console.error('  3. If you copied .wwebjs_auth from Windows or it is stuck, try: node raid.js --chrome --fresh --pair <phone>');
+    console.error('  4. Run with --debug to print Chromium console/stderr logs.');
   }
   process.exit(1);
 });
