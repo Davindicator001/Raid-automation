@@ -5,19 +5,109 @@ const { Client, LocalAuth } = require('whatsapp-web.js');
 const qrcode = require('qrcode-terminal');
 
 const LEARN_MODE = false; // true = only print what the script sees, send nothing
-const chromeArg = process.argv.find((arg) => arg === '--chrome' || arg.startsWith('--chrome='));
-const chromeMode = Boolean(chromeArg);
-const explicitChromePath = chromeArg && chromeArg.startsWith('--chrome=') ? chromeArg.slice('--chrome='.length) : null;
-const termuxPrefix = process.env.PREFIX && process.env.PREFIX.includes('com.termux') ? process.env.PREFIX : null;
-const termuxChromePath = termuxPrefix && [
-  path.join(termuxPrefix, 'bin', 'headless_shell'),
-  path.join(termuxPrefix, 'bin', 'chromium'),
-  path.join(termuxPrefix, 'bin', 'chromium-browser'),
-].find((candidate) => fs.existsSync(candidate));
-const chromePath = explicitChromePath || process.env.CHROME_PATH || termuxChromePath;
+const args = process.argv.slice(2);
 
-if (chromeMode && termuxPrefix && !chromePath) {
-  throw new Error('Termux Chromium was not found. Install the Termux Chromium package or set CHROME_PATH.');
+function getArgValue(flag) {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === flag) {
+      const next = args[i + 1];
+      return next && !next.startsWith('-') ? next : true;
+    }
+    if (arg.startsWith(`${flag}=`)) {
+      return arg.slice(flag.length + 1) || true;
+    }
+  }
+  return null;
+}
+
+const chromeArgValue = getArgValue('--chrome');
+const isWindows = process.platform === 'win32';
+const chromeMode = Boolean(chromeArgValue) || !isWindows;
+const pairArgValue = getArgValue('--pair') || getArgValue('--phone');
+const envPairPhone = process.env.PAIR_PHONE ? process.env.PAIR_PHONE.replace(/\D/g, '') : '';
+const pairPhone = typeof pairArgValue === 'string' ? pairArgValue.replace(/\D/g, '') : envPairPhone;
+const pairRequested = Boolean(pairArgValue) || Boolean(pairPhone);
+
+function resolveChromeExecutable(inputPath) {
+  const names = isWindows
+    ? ['chrome.exe', 'msedge.exe', 'chromium.exe', 'headless_shell.exe']
+    : ['headless_shell', 'chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', 'chrome'];
+
+  const findInDir = (dir) => {
+    const dirsToCheck = [dir, path.join(dir, 'bin')];
+    for (const d of dirsToCheck) {
+      for (const name of names) {
+        const candidate = path.join(d, name);
+        try {
+          if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+        } catch (err) {
+          /* ignore */
+        }
+      }
+    }
+    return null;
+  };
+
+  if (typeof inputPath === 'string' && inputPath.trim()) {
+    const resolved = path.resolve(inputPath.trim());
+    if (!fs.existsSync(resolved)) {
+      throw new Error(`Chromium path does not exist: ${resolved}`);
+    }
+    if (fs.statSync(resolved).isDirectory()) {
+      const found = findInDir(resolved);
+      if (!found) {
+        throw new Error(`No Chromium executable (${names.join(', ')}) found inside directory: ${resolved}`);
+      }
+      return found;
+    }
+    return resolved;
+  }
+
+  if (process.env.CHROME_PATH) {
+    return resolveChromeExecutable(process.env.CHROME_PATH);
+  }
+
+  const termuxPrefix = process.env.PREFIX && process.env.PREFIX.includes('com.termux') ? process.env.PREFIX : null;
+  const candidates = [
+    ...(termuxPrefix ? [
+      path.join(termuxPrefix, 'bin', 'headless_shell'),
+      path.join(termuxPrefix, 'bin', 'chromium'),
+      path.join(termuxPrefix, 'bin', 'chromium-browser'),
+    ] : []),
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/lib/chromium/chromium',
+    '/usr/lib/chromium-browser/chromium-browser',
+    '/snap/bin/chromium',
+    '/usr/local/bin/chromium',
+    '/usr/local/bin/chromium-browser',
+  ];
+
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  const pathDirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  for (const dir of pathDirs) {
+    const found = findInDir(dir);
+    if (found) return found;
+  }
+
+  return null;
+}
+
+const chromePath = resolveChromeExecutable(typeof chromeArgValue === 'string' ? chromeArgValue : null);
+if (chromeMode && !isWindows && !chromePath) {
+  throw new Error(
+    'Chromium was not found. On UserLAnd/Linux, install it (e.g. "sudo apt update && sudo apt install -y chromium") or pass "node raid.js --chrome /path/to/chromium".'
+  );
 }
 
 // ============ RAIDS (DM with the raid bot) ============
@@ -76,13 +166,52 @@ const LOG_DIR = path.join(__dirname, 'raid-logs');
 fs.mkdirSync(LOG_DIR, { recursive: true });
 const STATE_FILE = path.join(__dirname, 'raid-state.json');
 
+const AUTH_SESSION_DIR = path.join(__dirname, '.wwebjs_auth', 'session-gather');
+for (const lockName of ['SingletonLock', 'SingletonSocket', 'SingletonCookie', 'lockfile']) {
+  try {
+    fs.rmSync(path.join(AUTH_SESSION_DIR, lockName), { force: true });
+  } catch (err) {
+    /* ignore */
+  }
+}
+
+const useHeadlessShell = Boolean(chromePath && path.basename(chromePath).toLowerCase().includes('headless_shell'));
 const client = new Client({
   authStrategy: new LocalAuth({ clientId: 'gather' }), // same saved login as before, no new QR needed
+  authTimeoutMs: 120000, // allow slower mobile/UserLAnd startups without timing out
+  ...(pairPhone ? {
+    pairWithPhoneNumber: {
+      phoneNumber: pairPhone,
+      showNotification: true,
+      intervalMs: 180000,
+    },
+  } : {}),
   puppeteer: chromeMode
     ? {
-      headless: true,
+      headless: useHeadlessShell ? 'shell' : true,
       ...(chromePath ? { executablePath: chromePath } : {}),
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+      protocolTimeout: 120000,
+      timeout: 120000,
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-extensions',
+        '--disable-background-networking',
+        '--disable-sync',
+        '--disable-translate',
+        '--disable-default-apps',
+        '--disable-component-update',
+        '--disable-background-timer-throttling',
+        '--disable-backgrounding-occluded-windows',
+        '--disable-renderer-backgrounding',
+        '--mute-audio',
+        '--metrics-recording-only',
+        '--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints',
+      ],
     }
     : {
       headless: false,
@@ -94,6 +223,7 @@ const client = new Client({
 const stamp = () => new Date().toLocaleTimeString();
 const rand = (a, b) => a + Math.random() * (b - a);
 const short = (s) => s.replace(/\s+/g, ' ').slice(0, 200);
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function writeLog(file, line) {
   try {
@@ -104,10 +234,18 @@ function writeLog(file, line) {
 }
 
 async function isBot(msg, botName, botNumber, label, quiet = false) {
-  const contact = await msg.getContact();
-  const name = (contact.name || contact.pushname || '').toLowerCase();
-  if (name.includes(botName)) return true;
-  if (botNumber && contact.number === botNumber) return true;
+  const nn = ((msg._data && msg._data.notifyName) || '').toLowerCase();
+  if (nn && nn.includes(botName)) return true;
+  if (botNumber && (msg.from === `${botNumber}@c.us` || (dmChatId && msg.from === dmChatId))) return true;
+  let name = nn;
+  try {
+    const contact = await msg.getContact();
+    name = (contact.name || contact.pushname || nn || '').toLowerCase();
+    if (name.includes(botName)) return true;
+    if (botNumber && (contact.number === botNumber || (contact.id && contact.id.user === botNumber))) return true;
+  } catch (err) {
+    /* fallback to notifyName */
+  }
   if (!quiet) console.log(`[${stamp()}] ${label}: text matched but sender "${name}" is not the bot, skipped`);
   return false;
 }
@@ -173,6 +311,8 @@ const newFight = () => ({
   started: false,
   halted: false,
   finished: false,
+  onBossFloor: false,
+  bossName: null,
   progress: 0,
   retries: 0,
   lastCmds: [],
@@ -188,9 +328,20 @@ const newFight = () => ({
   lastBotMsgAt: 0,
   silentAlerted: false,
 });
-const newRaid = () => ({ readyCount: 0, firstReadyAt: 0, starting: false, ended: false, groupId: null, fight: newFight() });
+const newRaid = () => ({ readyCount: 0, firstReadyAt: 0, starting: false, ended: false, sawSpoils: false, leftGroup: false, leaveTimer: null, groupId: null, groupConfirmed: false, fight: newFight() });
 
+let myLidUser = null;
 const seenMsgs = new Set(); // message ids already handled (live event or recovery poll)
+function rememberSeenMsg(mid) {
+  if (!mid) return false;
+  if (seenMsgs.has(mid)) return true;
+  seenMsgs.add(mid);
+  if (seenMsgs.size > 5000) {
+    const oldest = seenMsgs.values().next().value;
+    if (oldest !== undefined) seenMsgs.delete(oldest);
+  }
+  return false;
+}
 const raids = {};        // raidId -> state
 const groupToRaid = {};  // raid group chat id -> raidId
 let currentRaidId = null;
@@ -247,8 +398,13 @@ function setAfkMode(enabled) {
 }
 
 function amInChat(chat) {
-  const me = client.info.wid;
-  return (chat.participants || []).some((p) => p.id && (p.id._serialized === me._serialized || (me.user && p.id.user === me.user)));
+  const me = client.info && client.info.wid;
+  if (!me) return false;
+  return (chat.participants || []).some((p) => p.id && (
+    p.id._serialized === me._serialized ||
+    (me.user && p.id.user === me.user) ||
+    (myLidUser && p.id.user === myLidUser)
+  ));
 }
 
 async function amInGroup(gid) {
@@ -279,20 +435,26 @@ async function waitUntilInGroup(id, gid) {
 
 async function setRaidGroup(id, gid, how) {
   const r = raids[id];
+  if (!r || r.ended || r.groupConfirmed) return;
   r.groupId = gid;
-  r.joinedAt = Date.now();
+  r.joinedAt = r.joinedAt || Date.now();
   groupToRaid[gid] = id;
   console.log(`[${stamp()}] raid ${id}: ${how} raid group ${gid}`);
   writeLog(`${id}.txt`, `--- ${how} raid group ${gid} ---`);
-  if (how === 'joined (by hand)') return startFight(id);
+  if (how === 'joined (by hand)') {
+    r.groupConfirmed = true;
+    return startFight(id);
+  }
   r.fight.lastBotMsgAt = 0;
   console.log(`[${stamp()}] raid ${id}: waiting for invite admission or manual join...`);
   writeLog(`${id}.txt`, '--- waiting for invite admission or manual join ---');
   const ok = await waitUntilInGroup(id, gid);
+  if (r.groupConfirmed) return;
   if (!ok) {
     if (!r.ended && !r.fight.halted) alertMe(id, 'I could not confirm group membership. Check the raid and leave the group manually if you joined');
     return;
   }
+  r.groupConfirmed = true;
   console.log(`[${stamp()}] raid ${id}: I am in the group now (${Math.round((Date.now() - r.joinedAt) / 1000)}s after the link)`);
   writeLog(`${id}.txt`, `--- in the group, ${Math.round((Date.now() - r.joinedAt) / 1000)}s after the link ---`);
   r.late = Date.now() - r.joinedAt > 15 * 1000;
@@ -314,10 +476,11 @@ async function watchForManualJoin(id, room) {
   const r = raids[id];
   if (!r || !room) return;
   const startedAt = Date.now();
-  while (afkEnabled && !r.ended && !r.fight.started && Date.now() - startedAt < RAID.maxRaidMs) {
+  while (afkEnabled && !r.ended && !r.groupConfirmed && !r.fight.started && Date.now() - startedAt < RAID.maxRaidMs) {
     try {
       const gid = await findGroupByName(room);
       if (gid) {
+        if (r.groupConfirmed) return;
         r.late = Date.now() - r.firstReadyAt > 15 * 1000;
         await setRaidGroup(id, gid, 'joined (by hand)');
         return;
@@ -399,20 +562,22 @@ async function joinRaidGroup(id, code) {
 async function leaveRaidGroup(id, attempt = 1) {
   if (!afkEnabled) return;
   const r = raids[id];
-  if (!r || !r.groupId) {
+  if (!r || r.leftGroup) return;
+  if (!r.groupId) {
     alertMe(id, 'no raid group is known for this raid. Check whether you are still in it and LEAVE IT YOURSELF within 15 minutes');
     return;
   }
   try {
     const chat = await client.getChatById(r.groupId);
     await chat.leave();
+    r.leftGroup = true;
     console.log(`[${stamp()}] raid ${id}: left the raid group`);
     writeLog(`${id}.txt`, '--- left the raid group ---');
     delete groupToRaid[r.groupId];
   } catch (err) {
     console.error(`[${stamp()}] raid ${id}: could not leave the raid group (try ${attempt}/5):`, err);
     if (attempt < 5) {
-      setTimeout(() => leaveRaidGroup(id, attempt + 1), 15 * 1000);
+      r.leaveTimer = setTimeout(() => leaveRaidGroup(id, attempt + 1), 15 * 1000);
       return;
     }
     delete groupToRaid[r.groupId];
@@ -420,19 +585,51 @@ async function leaveRaidGroup(id, attempt = 1) {
   }
 }
 
-// the raid ended in a way the normal "ready twice" signal will never show (bot restarted, raid died, stuck):
+function scheduleLeaveGroup(id, waitMs) {
+  const r = raids[id];
+  if (!afkEnabled || !r || r.leftGroup) return;
+  if (r.leaveTimer) clearTimeout(r.leaveTimer);
+  console.log(`[${stamp()}] raid ${id}: leaving the raid group in ${Math.round(waitMs / 1000)}s`);
+  r.leaveTimer = setTimeout(() => {
+    r.leaveTimer = null;
+    leaveRaidGroup(id);
+  }, waitMs);
+}
+
+// normal raid ending protocol triggered when the boss dies
+function endRaid(id, why = 'boss defeated') {
+  const r = raids[id];
+  if (!r || r.ended) return;
+  r.ended = true;
+  if (r.fight) r.fight.finished = true;
+  if (r.failsafe) clearTimeout(r.failsafe);
+  lastRaidEndedAt = Date.now();
+  saveRaidEndTime();
+  dmRecordUntil = Date.now() + RAID.recordAfterEndMs;
+  console.log(`[${stamp()}] raid ${id}: finished (${why})`);
+  writeLog(`${id}.txt`, `--- raid finished (${why}) ---`);
+  // Wait a bit longer if Spoils haven't arrived yet so we still catch Devil Fruit drops.
+  const wait = r.sawSpoils
+    ? rand(RAID.leaveDelayMinMs, RAID.leaveDelayMaxMs)
+    : Math.max(RAID.leaveDelayMaxMs, 12000);
+  if (afkEnabled) scheduleLeaveGroup(id, wait);
+  scheduleBuy();
+}
+
+// the raid ended abnormally (bot restarted, raid stuck):
 // leave the group anyway and keep the loop going
 function forceEnd(id, why) {
   const r = raids[id];
   if (!r || r.ended) return;
   r.ended = true;
+  if (r.fight) r.fight.finished = true;
   if (r.failsafe) clearTimeout(r.failsafe);
   lastRaidEndedAt = Date.now();
   saveRaidEndTime();
   dmRecordUntil = Date.now() + RAID.recordAfterEndMs;
   writeLog(`${id}.txt`, `--- ended by the script: ${why} ---`);
   alertMe(id, afkEnabled ? `${why}. Leaving the raid group now` : `${why}. AFK mode is off; leave the group manually if needed`);
-  if (afkEnabled) setTimeout(() => leaveRaidGroup(id), 3000 + Math.random() * 3000);
+  if (afkEnabled) scheduleLeaveGroup(id, 3000 + Math.random() * 3000);
   scheduleBuy();
 }
 
@@ -466,9 +663,10 @@ function scheduleBuy() {
 
 // ---------------- AUTO-FIGHT ----------------
 const FAIL = new RegExp(
-  `(^|\\n)[^\\p{L}\\n]*${FIGHT.playerName}\\s+(has fallen|was defeated|has been defeated|is down|was knocked out|died)\\b|raid failed|party (was )?wiped|you have fallen`,
+  `(^|\\n)[^\\p{L}\\n]*${escapeRegex(FIGHT.playerName)}\\s+(has fallen|was defeated|has been defeated|is down|was knocked out|died)\\b|raid failed|party (was )?wiped|you have fallen`,
   'iu'
 );
+const MY_USED = new RegExp(`\\b${escapeRegex(FIGHT.playerName)}\\s+used\\b`, 'i');
 const NEEDS_ANSWER = /!block|!evade|!counter/i;
 const KNOWN_STATIC = /cover your team|how this z raid fights|dominion raid/i;
 const ROUND = /ROUND\s+(\d+)\s*[-–—]\s*YOUR ATTACK[\s\S]{0,300}?\bfloor\s+(\d+)\s*\/\s*(\d+)/i;
@@ -597,7 +795,7 @@ function onFightMessage(raidId, body) {
   f.progress++;
   f.retries = 0;
   f.lastBotMsgAt = Date.now();
-  if (new RegExp(`\\b${FIGHT.playerName}\\s+used\\b`, 'i').test(body)) {
+  if (MY_USED.test(body)) {
     f.resultFloors.add(f.lastAttackFloor);
     // monster still alive after my attack: make sure the next attack goes out even if no new round card arrives
     const hp = body.match(/(\d[\d,]*)\s*\/\s*[\d,]+\s*HP left/i);
@@ -618,12 +816,6 @@ function onFightMessage(raidId, body) {
   if (FAIL.test(body)) return alertMe(raidId, `this looks like a failure: ${short(body)}`);
   if (NEEDS_ANSWER.test(body) && !KNOWN_STATIC.test(body)) {
     return alertMe(raidId, `the bot may be asking for an answer: ${short(body)}`);
-  }
-
-  if (/RAID CLEARED/i.test(body)) {
-    f.finished = true;
-    console.log(`[${stamp()}] raid ${raidId}: cleared`);
-    return;
   }
 
   if (/doors are closing|round 1 opens in a moment/i.test(body)) return; // not open yet, wait for the round card
@@ -671,14 +863,45 @@ function onFightMessage(raidId, body) {
 async function isRaidBot(msg) {
   const nn = ((msg._data && msg._data.notifyName) || '').toLowerCase();
   if (FIGHT.botNames.some((n) => nn.includes(n))) return true;
+  if (FIGHT.botNumber && msg.author && msg.author.startsWith(`${FIGHT.botNumber}@`)) return true;
   try {
     const c = await msg.getContact();
     const name = (c.name || c.pushname || '').toLowerCase();
     if (FIGHT.botNames.some((n) => name.includes(n))) return true;
-    if (FIGHT.botNumber && c.number === FIGHT.botNumber) return true;
+    if (FIGHT.botNumber && (c.number === FIGHT.botNumber || (c.id && c.id.user === FIGHT.botNumber))) return true;
   } catch (err) {
     /* ignore */
   }
+  return false;
+}
+
+function updateBossTracking(f, body) {
+  if (/the final enemy is the boss/i.test(body)) f.onBossFloor = true;
+  const bossJoin = body.match(/👑\s*#\d+\s+([^\n]+?)\s+joins the fight/i);
+  if (bossJoin) {
+    f.onBossFloor = true;
+    f.bossName = bossJoin[1].trim();
+  }
+  const round = body.match(ROUND);
+  if (round && Number(round[2]) === Number(round[3])) {
+    f.onBossFloor = true;
+    const bossCard = body.match(/👑\s*\*#\d+\s+([^*\n]+)\*/);
+    if (bossCard) f.bossName = bossCard[1].trim();
+  }
+}
+
+function isBossDefeated(raidId, f, body) {
+  const raidClearedMatch = body.match(/RAID CLEARED\s*-\s*(R\d+)/i);
+  if (raidClearedMatch) {
+    return raidClearedMatch[1].toUpperCase() === String(raidId).toUpperCase();
+  }
+  if (/RAID CLEARED/i.test(body) && f.onBossFloor) return true;
+  const roomClear = /\bThe room is clear\b/i.test(body);
+  const bossDefeated = f.bossName
+    ? new RegExp(`💀\\s*#\\d+\\s+${escapeRegex(f.bossName)}\\s+defeated\\b`, 'i').test(body)
+    : /👑[^\n]*\bdefeated\b/i.test(body);
+  if (f.onBossFloor && (roomClear || bossDefeated)) return true;
+  if (roomClear && MY_USED.test(body)) return true;
   return false;
 }
 
@@ -688,10 +911,7 @@ async function handleRaidGroup(msg, groupId, recovered = false) {
   const body = (msg.body || '').trim();
   if (!body) return;
   const mid = msg.id && msg.id._serialized;
-  if (mid) {
-    if (seenMsgs.has(mid)) return;
-    seenMsgs.add(mid);
-  }
+  if (rememberSeenMsg(mid)) return;
   const who = msg.fromMe ? 'ME' : (msg._data && msg._data.notifyName) || msg.author || 'unknown';
   writeLog(`${raidId}.txt`, `[GROUP]${recovered ? ' (read later)' : ''} ${who}: ${body}`);
   if (msg.fromMe) return;
@@ -699,11 +919,28 @@ async function handleRaidGroup(msg, groupId, recovered = false) {
     forceEnd(raidId, 'the bot posted an update notice in the raid group, so the raid probably died');
     return;
   }
-  if (/Spoils/i.test(body)) await checkFruit(body, 'raid spoils', raidId);
 
   const r = raids[raidId];
-  if (!FIGHT.enabled || !r || r.ended) return;
+  const clearedMatch = body.match(/RAID CLEARED\s*-\s*(R\d+)/i);
+  const forOtherRaid = Boolean(clearedMatch && raidId && clearedMatch[1].toUpperCase() !== String(raidId).toUpperCase());
+  if (/Spoils/i.test(body) && !forOtherRaid) {
+    await checkFruit(body, 'raid spoils', raidId);
+    if (r) {
+      r.sawSpoils = true;
+      if (r.ended && r.leaveTimer && afkEnabled && !r.leftGroup) {
+        scheduleLeaveGroup(raidId, rand(3000, 5000));
+      }
+    }
+  }
+
+  if (!r || r.ended) return;
   if (!(await isRaidBot(msg))) return;
+  updateBossTracking(r.fight, body);
+  if (isBossDefeated(raidId, r.fight, body)) {
+    endRaid(raidId, 'boss defeated');
+    return;
+  }
+  if (!FIGHT.enabled) return;
   if (!r.fight.started) {
     r.fight.lastBotMsgAt = Date.now(); // the bot is talking, so I am in the group
     return;
@@ -784,23 +1021,9 @@ async function handleRaid(msg, chat) {
         console.log(`[${stamp()}] raid ${id}: no invite link in the message`);
         manualJoin(id, room ? room[1] : 'the raid room');
       }
-    } else if (Date.now() - r.firstReadyAt < RAID.minRaidMs) {
-      console.log(`[${stamp()}] raid ${id}: repeated ready message, ignored`);
     } else {
-      // second "ready" message: the raid is over
-      r.ended = true;
-      if (r.failsafe) clearTimeout(r.failsafe);
-      lastRaidEndedAt = Date.now();
-      saveRaidEndTime();
-      dmRecordUntil = Date.now() + RAID.recordAfterEndMs;
-      console.log(`[${stamp()}] raid ${id}: finished`);
-      writeLog(`${id}.txt`, '--- raid finished (bot repeated the ready message) ---');
-      const wait = RAID.leaveDelayMinMs + Math.random() * (RAID.leaveDelayMaxMs - RAID.leaveDelayMinMs);
-      if (afkEnabled) {
-        console.log(`[${stamp()}] raid ${id}: leaving the raid group in ${Math.round(wait / 1000)}s`);
-        setTimeout(() => leaveRaidGroup(id), wait);
-      }
-      scheduleBuy();
+      // Raid end is now detected when the boss dies in the raid group.
+      console.log(`[${stamp()}] raid ${id}: repeated ready message, ignored`);
     }
     return;
   }
@@ -846,11 +1069,87 @@ async function isSelfChatId(chatId) {
 }
 
 // ---------------- WIRING ----------------
-client.on('qr', (qr) => qrcode.generate(qr, { small: true }));
+const bootStartedAt = Date.now();
+let pairingActive = Boolean(pairPhone);
+let awaitingPairPhone = false;
+let pairingHintShown = false;
+let lastLoadPct = -1;
+
+async function startPairingWithPhone(rawInput) {
+  const digits = String(rawInput || '').replace(/\D/g, '');
+  if (digits.length < 7 || digits.length > 15) {
+    console.log(`[${stamp()}] Invalid phone number "${rawInput}". Enter digits with country code (e.g. 2348012345678).`);
+    return;
+  }
+  pairingActive = true;
+  awaitingPairPhone = false;
+  console.log(`[${stamp()}] Requesting WhatsApp pairing code for +${digits}...`);
+  try {
+    await client.requestPairingCode(digits, true, 180000);
+  } catch (err) {
+    pairingActive = false;
+    console.error(`[${stamp()}] Failed to request pairing code:`, err && err.message ? err.message : err);
+  }
+}
+
+client.on('loading_screen', (percent, message) => {
+  const pct = Number(percent) || 0;
+  if (pct !== lastLoadPct && (pct === 0 || pct === 100 || pct - lastLoadPct >= 20)) {
+    lastLoadPct = pct;
+    console.log(`[${stamp()}] Loading WhatsApp Web: ${pct}%${message ? ` (${message})` : ''}`);
+  }
+});
+
+client.on('code', (code) => {
+  const clean = String(code || '').trim();
+  const formatted = clean.length === 8 ? `${clean.slice(0, 4)} ${clean.slice(4)}` : clean;
+  console.log(`\n[${stamp()}] ========================================`);
+  console.log(`[${stamp()}] WHATSAPP PAIRING CODE: ${formatted}`);
+  console.log(`[${stamp()}] On your phone: WhatsApp -> Linked Devices -> Link a Device -> Link with phone number instead`);
+  console.log(`[${stamp()}] ========================================\n`);
+});
+
+client.on('qr', (qr) => {
+  if (pairingActive) return;
+  if (pairRequested && !pairPhone) {
+    if (!awaitingPairPhone) {
+      awaitingPairPhone = true;
+      console.log(`\n[${stamp()}] Pairing mode ready. Enter your WhatsApp phone number with country code (e.g. 2348012345678) and press Enter:`);
+    }
+    return;
+  }
+  qrcode.generate(qr, { small: true });
+  if (!pairingHintShown) {
+    pairingHintShown = true;
+    console.log(`[${stamp()}] Tip: To link with a pairing code instead of QR, type "pair <phoneNumber>" (e.g. pair 2348012345678) and press Enter.`);
+  }
+});
+
+client.on('authenticated', () => {
+  pairingActive = false;
+  awaitingPairPhone = false;
+  console.log(`[${stamp()}] WhatsApp authenticated, finishing startup...`);
+});
+
+client.on('auth_failure', (msg) => {
+  console.error(`[${stamp()}] Authentication failed: ${msg}`);
+});
+
+client.on('disconnected', (reason) => {
+  console.error(`[${stamp()}] WhatsApp disconnected: ${reason}`);
+});
+
 client.on('ready', async () => {
-  console.log('Client ready. LEARN_MODE =', LEARN_MODE);
-  const selfChatId = client.info && client.info.wid._serialized;
+  const bootSecs = ((Date.now() - bootStartedAt) / 1000).toFixed(1);
+  console.log(`[${stamp()}] Client ready in ${bootSecs}s. LEARN_MODE = ${LEARN_MODE}`);
+  const selfChatId = client.info && client.info.wid && client.info.wid._serialized;
   if (!selfChatId) return;
+  try {
+    const [aliases] = await client.getContactLidAndPhone([selfChatId]);
+    if (aliases && aliases.lid) myLidUser = aliases.lid.split('@')[0];
+  } catch (err) {
+    /* ignore */
+  }
   try {
     await client.sendMessage(selfChatId, 'Raid automation is ready. AFK mode is OFF. Send "afk on" or "afk off" in this chat to control it.');
   } catch (err) {
@@ -860,11 +1159,17 @@ client.on('ready', async () => {
 
 const commandLine = readline.createInterface({ input: process.stdin, output: process.stdout });
 commandLine.on('line', (line) => {
-  const command = line.trim().toLowerCase();
-  if (command === 'afk on') setAfkMode(true);
+  const raw = line.trim();
+  const command = raw.toLowerCase();
+  if (!raw) return;
+  if (command.startsWith('pair ')) {
+    startPairingWithPhone(raw.slice(5));
+  } else if (awaitingPairPhone && /^\+?\d[\d\s-]{6,}$/.test(raw)) {
+    startPairingWithPhone(raw);
+  } else if (command === 'afk on') setAfkMode(true);
   else if (command === 'afk off') setAfkMode(false);
   else if (command === 'afk') console.log(`AFK mode is ${afkEnabled ? 'ON' : 'OFF'}`);
-  else if (command) console.log('Commands: afk on, afk off, afk');
+  else console.log('Commands: afk on, afk off, afk, pair <phoneNumber>');
 });
 
 client.on('message_create', async (msg) => {
@@ -905,4 +1210,15 @@ client.on('message_create', async (msg) => {
   }
 });
 
-client.initialize();
+process.on('unhandledRejection', (err) => {
+  console.error(`[${stamp()}] Unhandled error:`, err && err.message ? err.message : err);
+});
+
+console.log(`[${stamp()}] Starting raid bot (mode: ${chromeMode ? 'headless chrome' : 'desktop edge'}${chromePath ? `, path: ${chromePath}` : ''})...`);
+client.initialize().catch((err) => {
+  console.error(`[${stamp()}] Failed to start WhatsApp client:`, err && err.message ? err.message : err);
+  if (chromeMode) {
+    console.error('Tip: Verify your Chromium binary path with: node raid.js --chrome /path/to/chromium');
+  }
+  process.exit(1);
+});

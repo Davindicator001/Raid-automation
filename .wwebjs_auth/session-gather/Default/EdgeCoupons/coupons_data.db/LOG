@@ -1,6 +1,0 @@
-2026/12/12-11:22:50.727 4d84 Reusing MANIFEST C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default\EdgeCoupons/coupons_data.db/MANIFEST-000001
-2026/12/12-11:22:50.733 4d84 Recovering log #23
-2026/12/12-11:22:50.734 4d84 Reusing old log C:\Users\USER\Desktop\Raids\.wwebjs_auth\session-gather\Default\EdgeCoupons/coupons_data.db/000023.log 
-2026/12/12-11:22:51.876 2a30 Level-0 table #27: started
-2026/12/12-11:22:51.884 2a30 Level-0 table #27: 683376 bytes OK
-2026/12/12-11:22:51.887 2a30 Delete type=0 #23

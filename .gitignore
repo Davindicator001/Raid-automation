@@ -1,1 +1,16 @@
-/node_modules
+# Dependencies
+node_modules/
+
+# WhatsApp Web session & cache (do NOT commit auth tokens/sessions)
+.wwebjs_auth/
+.wwebjs_cache/
+
+# Runtime logs & state
+raid-logs/
+raid-state.json
+*.log
+npm-debug.log*
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
