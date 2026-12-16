@@ -1,0 +1,10 @@
+.git
+.kilo
+node_modules
+.wwebjs_auth
+.wwebjs_cache
+raid-logs
+raid-state.json
+*.log
+.env
+.env.*

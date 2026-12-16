@@ -166,11 +166,14 @@ const FRUIT = {
   notifyMe: true,                        // also message yourself on WhatsApp when one shows up
 };
 
-const LOG_DIR = path.join(__dirname, 'raid-logs');
+const DATA_DIR = path.resolve(process.env.RAID_DATA_DIR || __dirname);
+const LOG_DIR = path.join(DATA_DIR, 'raid-logs');
+fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(LOG_DIR, { recursive: true });
-const STATE_FILE = path.join(__dirname, 'raid-state.json');
+const STATE_FILE = path.join(DATA_DIR, 'raid-state.json');
 
-const AUTH_SESSION_DIR = path.join(__dirname, '.wwebjs_auth', 'session-gather');
+const AUTH_DATA_DIR = path.join(DATA_DIR, '.wwebjs_auth');
+const AUTH_SESSION_DIR = path.join(AUTH_DATA_DIR, 'session-gather');
 if (freshSession) {
   try {
     fs.rmSync(AUTH_SESSION_DIR, { recursive: true, force: true });
@@ -217,7 +220,7 @@ const chromeArgs = [
 ];
 
 const client = new Client({
-  authStrategy: new LocalAuth({ clientId: 'gather' }), // same saved login as before, no new QR needed
+  authStrategy: new LocalAuth({ clientId: 'gather', dataPath: AUTH_DATA_DIR }),
   authTimeoutMs: 120000, // allow slower mobile/Termux/UserLAnd startups without timing out
   ...(chromeMode ? {
     userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
