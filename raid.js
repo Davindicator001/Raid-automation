@@ -10,7 +10,9 @@ import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion,
   jidNormalizedUser,
+  migrateAuthState,
   useMultiFileAuthState,
+  useSqliteAuthState,
 } from '@whiskeysockets/baileys';
 
 const LEARN_MODE = false; // true = only print what the script sees, send nothing
@@ -100,6 +102,7 @@ const FRUIT = {
 const DATA_DIR = path.resolve(process.env.RAID_DATA_DIR || process.cwd());
 const LOG_DIR = path.join(DATA_DIR, 'raid-logs');
 const AUTH_SESSION_DIR = path.join(DATA_DIR, '.baileys_auth');
+const AUTH_DB_PATH = path.join(DATA_DIR, 'baileys-auth.sqlite');
 const STATE_FILE = path.join(DATA_DIR, 'raid-state.json');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -108,6 +111,9 @@ fs.mkdirSync(LOG_DIR, { recursive: true });
 if (freshSession) {
   try {
     fs.rmSync(AUTH_SESSION_DIR, { recursive: true, force: true });
+    for (const suffix of ['', '-wal', '-shm', '-journal']) {
+      fs.rmSync(`${AUTH_DB_PATH}${suffix}`, { force: true });
+    }
     console.log('[startup] Cleared saved Baileys session (--fresh / FRESH_SESSION).');
   } catch (err) {
     console.error('[startup] Could not clear session:', err.message);
@@ -179,6 +185,7 @@ function extractMessageText(msg) {
 
 // ---------------- BAILEYS STATE ----------------
 let sock = null;
+let authClose = null;
 let waState = 'STARTING';
 let clientReady = false;
 let sentReadyNotice = false;
@@ -1111,6 +1118,14 @@ async function shutdown(signal, exitCode = 0) {
       /* ignore */
     }
   }
+  if (authClose) {
+    try {
+      authClose();
+    } catch (err) {
+      /* ignore */
+    }
+    authClose = null;
+  }
   process.exit(exitCode);
 }
 
@@ -1175,9 +1190,127 @@ if (process.stdin && !process.stdin.destroyed) {
   });
 }
 
+async function pruneLegacyMessageSecrets(dirPath) {
+  let removed = 0;
+  const dir = await fs.promises.opendir(dirPath);
+  try {
+    for await (const entry of dir) {
+      if (!entry.isFile() || !entry.name.startsWith('message-secret-')) continue;
+      await fs.promises.unlink(path.join(dirPath, entry.name)).catch((err) => {
+        if (err && err.code !== 'ENOENT') throw err;
+      });
+      removed++;
+    }
+  } finally {
+    // opendir closes automatically when exhausted, ignore if already closed
+    await dir.close().catch(() => {});
+  }
+  return removed;
+}
+
+function withoutMessageSecrets(keys) {
+  return {
+    ...keys,
+    async get(type, ids) {
+      if (type === 'message-secret') return {};
+      return keys.get(type, ids);
+    },
+    async set(data) {
+      if (!data || !('message-secret' in data)) return keys.set(data);
+      const filtered = { ...data };
+      delete filtered['message-secret'];
+      if (Object.keys(filtered).length === 0) return;
+      return keys.set(filtered);
+    },
+    list: keys.list
+      ? async function* (type) {
+          if (type === 'message-secret') return;
+          yield* keys.list(type);
+        }
+      : undefined,
+    listIds: keys.listIds
+      ? async function* (type) {
+          if (type === 'message-secret') return;
+          yield* keys.listIds(type);
+        }
+      : undefined,
+  };
+}
+
+function fileExists(filePath) {
+  try {
+    fs.accessSync(filePath, fs.constants.F_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function openAuthState() {
+  const legacyDirExists = fileExists(AUTH_SESSION_DIR);
+  const sqliteExists = fileExists(AUTH_DB_PATH);
+
+  if (legacyDirExists && !sqliteExists) {
+    // Reclaim inodes before SQLite creates its DB file (helps when /data hit 100% IUse%).
+    console.log(`[${stamp()}] Legacy multi-file auth folder detected; pruning message-secret-* files before migrating to SQLite...`);
+    const pruned = await pruneLegacyMessageSecrets(AUTH_SESSION_DIR);
+    if (pruned > 0) {
+      console.log(`[${stamp()}] Pruned ${pruned} legacy message-secret file(s) from ${AUTH_SESSION_DIR}.`);
+    }
+
+    const hasLegacyCreds =
+      fileExists(path.join(AUTH_SESSION_DIR, 'creds.json')) ||
+      fileExists(path.join(AUTH_SESSION_DIR, 'creds.json.bak'));
+
+    if (hasLegacyCreds) {
+      console.log(`[${stamp()}] Migrating Baileys auth state from ${AUTH_SESSION_DIR} to ${AUTH_DB_PATH}...`);
+      const legacy = await useMultiFileAuthState(AUTH_SESSION_DIR);
+      const sqlite = await useSqliteAuthState({ dbPath: AUTH_DB_PATH });
+      authClose = sqlite.close;
+      const migration = await migrateAuthState({
+        from: legacy.state,
+        to: sqlite.state,
+        batchSize: 100,
+        skipExisting: true,
+        verify: true,
+      });
+      if (migration.creds.copied) {
+        await sqlite.saveCreds();
+      }
+      const totalCopied = Object.values(migration.counts).reduce((sum, n) => sum + (n || 0), 0);
+      if (migration.verified && migration.warnings.length === 0) {
+        await fs.promises.rm(AUTH_SESSION_DIR, { recursive: true, force: true });
+        console.log(`[${stamp()}] Migrated ${totalCopied} auth record(s) to SQLite and removed legacy ${AUTH_SESSION_DIR}.`);
+      } else {
+        console.warn(
+          `[${stamp()}] Auth migration completed with ${migration.warnings.length} warning(s) (verified=${migration.verified}); keeping ${AUTH_SESSION_DIR} as backup.`
+        );
+        for (const w of migration.warnings.slice(0, 10)) {
+          console.warn(`[${stamp()}]   migration warning: ${w}`);
+        }
+      }
+      return {
+        state: { ...sqlite.state, keys: withoutMessageSecrets(sqlite.state.keys) },
+        saveCreds: sqlite.saveCreds,
+      };
+    }
+
+    console.log(`[${stamp()}] No creds.json found in ${AUTH_SESSION_DIR}; starting fresh SQLite auth store.`);
+  } else if (legacyDirExists && sqliteExists) {
+    console.log(`[${stamp()}] Using SQLite auth store at ${AUTH_DB_PATH} (legacy ${AUTH_SESSION_DIR} still present and ignored).`);
+  }
+
+  const sqlite = await useSqliteAuthState({ dbPath: AUTH_DB_PATH });
+  authClose = sqlite.close;
+  return {
+    state: { ...sqlite.state, keys: withoutMessageSecrets(sqlite.state.keys) },
+    saveCreds: sqlite.saveCreds,
+  };
+}
+
 async function startBot() {
-  console.log(`[${stamp()}] Starting raid bot (Baileys WebSocket, dataDir: ${DATA_DIR})...`);
-  const { state, saveCreds } = await useMultiFileAuthState(AUTH_SESSION_DIR);
+  console.log(`[${stamp()}] Starting raid bot (Baileys WebSocket, dataDir: ${DATA_DIR}, authDb: ${path.basename(AUTH_DB_PATH)})...`);
+  const { state, saveCreds } = await openAuthState();
 
   let version;
   try {
@@ -1204,7 +1337,13 @@ async function startBot() {
     cachedGroupMetadata: async (jid) => groupMetaCache.get(jid),
   });
 
-  sock.ev.on('creds.update', saveCreds);
+  sock.ev.on('creds.update', () => {
+    Promise.resolve()
+      .then(() => saveCreds())
+      .catch((err) => {
+        console.error(`[${stamp()}] Failed to save WhatsApp creds:`, err && err.message ? err.message : err);
+      });
+  });
 
   sock.ev.on('contacts.upsert', (contacts) => {
     for (const c of contacts || []) {

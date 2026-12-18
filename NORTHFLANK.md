@@ -14,7 +14,7 @@ WhatsApp authentication and raid cooldown state must survive restarts and redepl
 
 1. Go to **Volumes** in your Northflank service and add a persistent volume.
 2. Set **Mount path** to `/data`.
-3. Size: **1 GB** is plenty for `.baileys_auth/`, `raid-state.json`, and `raid-logs/`.
+3. Size: **1 GB** is plenty for `baileys-auth.sqlite`, `raid-state.json`, and `raid-logs/`.
 
 > The container entrypoint automatically ensures `/data` is writable by the `node` user on startup.
 
@@ -42,7 +42,7 @@ Set these in Northflank under **Environment**:
 | `TZ` | `Africa/Lagos` | Sets timezone for log timestamps |
 
 Optional troubleshooting variables:
-- `FRESH_SESSION=true` — wipes `/data/.baileys_auth` on startup if your session is logged out or stuck. **Remove or set to `false` once linked.**
+- `FRESH_SESSION=true` — wipes `/data/baileys-auth.sqlite` (and any legacy `/data/.baileys_auth`) on startup if your session is logged out or stuck. **Remove or set to `false` once linked.**
 - `DEBUG_WA=true` — prints Baileys socket logs.
 
 ## 6. First-Time WhatsApp Linking
@@ -53,5 +53,5 @@ Optional troubleshooting variables:
    WHATSAPP PAIRING CODE: XXXX-XXXX
    ```
    On your phone: **WhatsApp → Linked Devices → Link a Device → Link with phone number instead** and enter the code.
-3. Once linked, the session is saved inside `/data/.baileys_auth`. Future restarts and redeploys will reconnect automatically without re-linking.
+3. Once linked, the session is saved inside `/data/baileys-auth.sqlite` (a single SQLite database—migrated automatically from any legacy `/data/.baileys_auth` folder while pruning `message-secret-*` files to avoid inode exhaustion). Future restarts and redeploys will reconnect automatically without re-linking.
 4. Send `afk on` or `afk off` to your own WhatsApp chat ("Message Yourself") at any time to toggle automation.
