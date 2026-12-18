@@ -1,4 +1,5 @@
 const fs = require('fs');
+const http = require('http');
 const path = require('path');
 const readline = require('readline');
 const { Client, LocalAuth } = require('whatsapp-web.js');
@@ -21,12 +22,20 @@ function getArgValue(flag) {
   return null;
 }
 
+function isEnvTrue(name) {
+  const val = (process.env[name] || '').trim().toLowerCase();
+  return val === '1' || val === 'true' || val === 'yes';
+}
+
 const chromeArgValue = getArgValue('--chrome');
 const isWindows = process.platform === 'win32';
 const isTermux = Boolean(process.env.PREFIX && process.env.PREFIX.includes('com.termux')) || process.platform === 'android';
 const chromeMode = Boolean(chromeArgValue) || !isWindows;
-const debugMode = Boolean(getArgValue('--debug'));
-const freshSession = Boolean(getArgValue('--fresh'));
+const debugMode = Boolean(getArgValue('--debug')) || isEnvTrue('DEBUG_CHROME');
+const freshSession = Boolean(getArgValue('--fresh')) || isEnvTrue('FRESH_SESSION');
+const autoAfk = Boolean(getArgValue('--afk')) || isEnvTrue('AUTO_AFK');
+const httpDisabled = isEnvTrue('DISABLE_HTTP');
+const httpPort = Number(process.env.PORT) || 3000;
 const noSingleProcess = Boolean(getArgValue('--no-single-process'));
 const pairArgValue = getArgValue('--pair') || getArgValue('--phone');
 const envPairPhone = process.env.PAIR_PHONE ? process.env.PAIR_PHONE.replace(/\D/g, '') : '';
@@ -173,6 +182,7 @@ fs.mkdirSync(LOG_DIR, { recursive: true });
 const STATE_FILE = path.join(DATA_DIR, 'raid-state.json');
 
 const AUTH_DATA_DIR = path.join(DATA_DIR, '.wwebjs_auth');
+const WEB_CACHE_DIR = path.join(DATA_DIR, '.wwebjs_cache');
 const AUTH_SESSION_DIR = path.join(AUTH_DATA_DIR, 'session-gather');
 if (freshSession) {
   try {
@@ -221,6 +231,7 @@ const chromeArgs = [
 
 const client = new Client({
   authStrategy: new LocalAuth({ clientId: 'gather', dataPath: AUTH_DATA_DIR }),
+  webVersionCache: { type: 'local', path: WEB_CACHE_DIR },
   authTimeoutMs: 120000, // allow slower mobile/Termux/UserLAnd startups without timing out
   ...(chromeMode ? {
     userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -286,11 +297,13 @@ async function alertMe(raidId, reason, halt = true) {
   console.log(`\n[${stamp()}] ${text}\n`);
   writeLog(`${raidId}.txt`, `*** ALERT: ${reason}`);
   writeLog('alerts.txt', `${raidId}: ${reason}`);
-  let n = 0;
-  const beep = setInterval(() => {
-    process.stdout.write('\x07');
-    if (++n >= 15) clearInterval(beep);
-  }, 2000);
+  if (process.stdout.isTTY) {
+    let n = 0;
+    const beep = setInterval(() => {
+      process.stdout.write('\x07');
+      if (++n >= 15) clearInterval(beep);
+    }, 2000);
+  }
   if (client.info) {
     try {
       await client.sendMessage(client.info.wid._serialized, text);
@@ -314,11 +327,13 @@ async function checkFruit(body, where, raidId) {
     : `Devil fruit mentioned${raidId ? ` (raid ${raidId})` : ''}: ${short(body).slice(0, 150)}`;
   console.log(`\n[${stamp()}] 🍈🍈🍈 DEVIL FRUIT: ${line}\n`);
   writeLog('devil-fruits.txt', line);
-  let n = 0;
-  const beep = setInterval(() => {
-    process.stdout.write('\x07');
-    if (++n >= 30) clearInterval(beep);
-  }, 1500);
+  if (process.stdout.isTTY) {
+    let n = 0;
+    const beep = setInterval(() => {
+      process.stdout.write('\x07');
+      if (++n >= 30) clearInterval(beep);
+    }, 1500);
+  }
   if (FRUIT.notifyMe && client.info) {
     try {
       await client.sendMessage(client.info.wid._serialized, `🍈 DEVIL FRUIT: ${line}`);
@@ -1102,6 +1117,74 @@ let pairingActive = Boolean(pairPhone);
 let awaitingPairPhone = false;
 let pairingHintShown = false;
 let lastLoadPct = -1;
+let waState = 'STARTING';
+let clientReady = false;
+let shuttingDown = false;
+let fatalState = null;
+
+let healthServer = null;
+if (!httpDisabled) {
+  healthServer = http.createServer((req, res) => {
+    const reqPath = (req.url || '/').split('?')[0];
+    if (reqPath === '/health' || reqPath === '/healthz' || reqPath === '/') {
+      const healthy = !fatalState;
+      const payload = {
+        ok: healthy,
+        state: waState,
+        ready: clientReady,
+        afkEnabled,
+        currentRaidId,
+        uptimeSeconds: Math.round(process.uptime()),
+      };
+      res.writeHead(healthy ? 200 : 503, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(payload));
+      return;
+    }
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Not found' }));
+  });
+  healthServer.on('error', (err) => {
+    console.error(`[${stamp()}] Health HTTP server error:`, err.message);
+  });
+  healthServer.listen(httpPort, '0.0.0.0', () => {
+    console.log(`[${stamp()}] Health server listening on http://0.0.0.0:${httpPort}/health`);
+  });
+}
+
+async function shutdown(signal, exitCode = 0) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[${stamp()}] Shutting down (${signal})...`);
+  stopStartupWatch();
+  if (buyTimer) clearTimeout(buyTimer);
+  if (currentRaidId && raids[currentRaidId] && raids[currentRaidId].leaveTimer) {
+    clearTimeout(raids[currentRaidId].leaveTimer);
+  }
+  saveRaidEndTime();
+  if (healthServer) {
+    await new Promise((resolve) => healthServer.close(resolve));
+  }
+  try {
+    await Promise.race([
+      client.destroy(),
+      new Promise((resolve) => setTimeout(resolve, 10000)),
+    ]);
+  } catch (err) {
+    /* ignore */
+  }
+  process.exit(exitCode);
+}
+
+function fatalExit(reason) {
+  if (shuttingDown) return;
+  fatalState = reason;
+  clientReady = false;
+  console.error(`[${stamp()}] Fatal state (${reason}); exiting so supervisor can restart.`);
+  shutdown(reason, 1);
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM', 0));
+process.on('SIGINT', () => shutdown('SIGINT', 0));
 
 async function startPairingWithPhone(rawInput) {
   const digits = String(rawInput || '').replace(/\D/g, '');
@@ -1130,6 +1213,7 @@ client.on('loading_screen', (percent, message) => {
 
 client.on('code', (code) => {
   sawAuthPrompt = true;
+  waState = 'AWAITING_PAIR_CODE';
   const clean = String(code || '').trim();
   const formatted = clean.length === 8 ? `${clean.slice(0, 4)} ${clean.slice(4)}` : clean;
   console.log(`\n[${stamp()}] ========================================`);
@@ -1141,6 +1225,7 @@ client.on('code', (code) => {
 
 client.on('qr', (qr) => {
   sawAuthPrompt = true;
+  waState = 'AWAITING_QR';
   if (pairingActive) return;
   if (pairRequested && !pairPhone) {
     if (!awaitingPairPhone) {
@@ -1152,32 +1237,43 @@ client.on('qr', (qr) => {
   qrcode.generate(qr, { small: true });
   if (!pairingHintShown) {
     pairingHintShown = true;
-    console.log(`[${stamp()}] Tip: To link with a pairing code instead of QR, type "pair <phoneNumber>" (e.g. pair 2348012345678) and press Enter.`);
+    console.log(`[${stamp()}] Tip: To link with a pairing code instead of QR, type "pair <phoneNumber>" or set PAIR_PHONE=<phoneNumber> in your environment.`);
   }
 });
 
 client.on('authenticated', () => {
   pairingActive = false;
   awaitingPairPhone = false;
+  waState = 'AUTHENTICATED';
   console.log(`[${stamp()}] WhatsApp authenticated, finishing startup...`);
 });
 
 client.on('auth_failure', (msg) => {
+  waState = 'AUTH_FAILURE';
   console.error(`[${stamp()}] Authentication failed: ${msg}`);
+  fatalExit(`auth_failure: ${msg}`);
 });
 
 client.on('disconnected', (reason) => {
+  waState = `DISCONNECTED:${reason}`;
   console.error(`[${stamp()}] WhatsApp disconnected: ${reason}`);
+  fatalExit(`disconnected: ${reason}`);
 });
 
 client.on('change_state', (state) => {
+  waState = state;
   console.log(`[${stamp()}] WhatsApp state: ${state}`);
 });
 
 client.on('ready', async () => {
   if (typeof stopStartupWatch === 'function') stopStartupWatch();
+  clientReady = true;
+  waState = 'READY';
   const bootSecs = ((Date.now() - bootStartedAt) / 1000).toFixed(1);
   console.log(`[${stamp()}] Client ready in ${bootSecs}s. LEARN_MODE = ${LEARN_MODE}`);
+  if (autoAfk && !afkEnabled) {
+    setAfkMode(true);
+  }
   const selfChatId = client.info && client.info.wid && client.info.wid._serialized;
   if (!selfChatId) return;
   try {
@@ -1187,26 +1283,32 @@ client.on('ready', async () => {
     /* ignore */
   }
   try {
-    await client.sendMessage(selfChatId, 'Raid automation is ready. AFK mode is OFF. Send "afk on" or "afk off" in this chat to control it.');
+    await client.sendMessage(
+      selfChatId,
+      `Raid automation is ready. AFK mode is ${afkEnabled ? 'ON (AUTO_AFK)' : 'OFF'}. Send "afk on" or "afk off" in this chat to control it.`
+    );
   } catch (err) {
     console.error(`[${stamp()}] could not send ready message to myself:`, err.message);
   }
 });
 
-const commandLine = readline.createInterface({ input: process.stdin, output: process.stdout });
-commandLine.on('line', (line) => {
-  const raw = line.trim();
-  const command = raw.toLowerCase();
-  if (!raw) return;
-  if (command.startsWith('pair ')) {
-    startPairingWithPhone(raw.slice(5));
-  } else if (awaitingPairPhone && /^\+?\d[\d\s-]{6,}$/.test(raw)) {
-    startPairingWithPhone(raw);
-  } else if (command === 'afk on') setAfkMode(true);
-  else if (command === 'afk off') setAfkMode(false);
-  else if (command === 'afk') console.log(`AFK mode is ${afkEnabled ? 'ON' : 'OFF'}`);
-  else console.log('Commands: afk on, afk off, afk, pair <phoneNumber>');
-});
+if (process.stdin && !process.stdin.destroyed) {
+  const commandLine = readline.createInterface({ input: process.stdin, output: process.stdout });
+  commandLine.on('error', () => { /* ignore stdin errors in non-interactive containers */ });
+  commandLine.on('line', (line) => {
+    const raw = line.trim();
+    const command = raw.toLowerCase();
+    if (!raw) return;
+    if (command.startsWith('pair ')) {
+      startPairingWithPhone(raw.slice(5));
+    } else if (awaitingPairPhone && /^\+?\d[\d\s-]{6,}$/.test(raw)) {
+      startPairingWithPhone(raw);
+    } else if (command === 'afk on') setAfkMode(true);
+    else if (command === 'afk off') setAfkMode(false);
+    else if (command === 'afk') console.log(`AFK mode is ${afkEnabled ? 'ON' : 'OFF'}`);
+    else console.log('Commands: afk on, afk off, afk, pair <phoneNumber>');
+  });
+}
 
 client.on('message_create', async (msg) => {
   try {
@@ -1263,7 +1365,12 @@ const startupWatch = setInterval(() => {
       client.pupPage.on('crash', () => console.error(`[${stamp()}] Browser tab crashed! Try --no-single-process if on Termux.`));
       client.pupPage.on('close', () => console.error(`[${stamp()}] Browser tab closed.`));
       if (client.pupBrowser) {
-        client.pupBrowser.on('disconnected', () => console.error(`[${stamp()}] Chromium browser disconnected.`));
+        client.pupBrowser.on('disconnected', () => {
+          console.error(`[${stamp()}] Chromium browser disconnected.`);
+          if (!shuttingDown) {
+            setTimeout(() => fatalExit('chromium browser disconnected'), 2000);
+          }
+        });
       }
       if (debugMode) {
         client.pupPage.on('pageerror', (e) => console.error(`[${stamp()}] [PAGE ERROR]`, e.message));
@@ -1291,7 +1398,7 @@ function stopStartupWatch() {
 }
 
 console.log(`[${stamp()}] Starting raid bot (mode: ${chromeMode ? (isTermux ? 'termux headless chrome' : 'headless chrome') : 'desktop edge'}${chromePath ? `, path: ${chromePath}` : ''}${useSingleProcess ? ', single-process' : ''})...`);
-client.initialize().catch((err) => {
+client.initialize().catch(async (err) => {
   stopStartupWatch();
   const msg = err && err.message ? err.message : String(err);
   console.error(`[${stamp()}] Failed to start WhatsApp client:`, msg);
@@ -1302,5 +1409,5 @@ client.initialize().catch((err) => {
     console.error('  3. If you copied .wwebjs_auth from Windows or it is stuck, try: node raid.js --chrome --fresh --pair <phone>');
     console.error('  4. Run with --debug to print Chromium console/stderr logs.');
   }
-  process.exit(1);
+  await shutdown('initialize_failed', 1);
 });
