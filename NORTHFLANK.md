@@ -20,9 +20,10 @@ WhatsApp Web authentication and raid cooldown state must survive restarts and re
 
 ## 3. Compute Plan
 
-Headless Chromium + WhatsApp Web uses ~350–650 MB of RAM under normal operation:
+The container uses `chrome-headless-shell` with tuned V8/Chromium memory limits (`--max-old-space-size`) to fit on Northflank's 512 MB free tier, though more CPU/RAM improves startup speed:
 
-- **Recommended minimum:** `nf-compute-50` or `nf-compute-100` with at least **1 GB RAM** (512 MB can OOM-kill Chromium).
+- **Minimum:** 512 MB RAM (free tier supported; startup may take 1–2 minutes on throttled vCPU).
+- **Recommended if available:** `nf-compute-50` or `nf-compute-100` (1 GB RAM) for faster Chromium startup.
 
 ## 4. Networking & Health Check
 

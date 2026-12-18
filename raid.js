@@ -1,5 +1,6 @@
 const fs = require('fs');
 const http = require('http');
+const os = require('os');
 const path = require('path');
 const readline = require('readline');
 const { execFileSync } = require('child_process');
@@ -205,16 +206,23 @@ for (const lockName of ['SingletonLock', 'SingletonSocket', 'SingletonCookie', '
   }
 }
 
-const useHeadlessShell = Boolean(chromePath && path.basename(chromePath).toLowerCase().includes('headless_shell'));
+const chromeBase = chromePath ? path.basename(chromePath).toLowerCase() : '';
+const useHeadlessShell = chromeBase.includes('headless_shell') || chromeBase.includes('headless-shell');
 const useSingleProcess = isTermux && !noSingleProcess;
 const chromeArgs = [
   '--no-sandbox',
   '--disable-setuid-sandbox',
-  '--no-zygote',
   '--disable-dev-shm-usage',
   '--disable-gpu',
   '--disable-accelerated-2d-canvas',
-  ...(useSingleProcess ? ['--single-process'] : []),
+  ...(useSingleProcess ? ['--no-zygote', '--single-process'] : []),
+  ...(!isTermux ? [
+    '--renderer-process-limit=1',
+    '--disable-site-isolation-trials',
+    '--js-flags=--max-old-space-size=256',
+    '--disk-cache-size=16777216',
+    '--media-cache-size=1',
+  ] : []),
   '--no-first-run',
   '--no-default-browser-check',
   '--disable-extensions',
@@ -1384,6 +1392,20 @@ function recordStartupDiag(entry) {
   if (startupDiagnostics.length > 15) startupDiagnostics.shift();
 }
 
+function getMemSummary() {
+  try {
+    const curRaw = fs.readFileSync('/sys/fs/cgroup/memory.current', 'utf8').trim();
+    const maxRaw = fs.readFileSync('/sys/fs/cgroup/memory.max', 'utf8').trim();
+    const curMb = Math.round(Number(curRaw) / (1024 * 1024));
+    const maxMb = maxRaw === 'max' ? 'unlim' : `${Math.round(Number(maxRaw) / (1024 * 1024))}MB`;
+    return `cgroup=${curMb}/${maxMb}`;
+  } catch (err) {
+    const rssMb = Math.round(process.memoryUsage().rss / (1024 * 1024));
+    const freeMb = Math.round(os.freemem() / (1024 * 1024));
+    return `rss=${rssMb}MB, free=${freeMb}MB`;
+  }
+}
+
 async function inspectStartupPage() {
   if (!client.pupPage || client.pupPage.isClosed()) return null;
   try {
@@ -1412,6 +1434,8 @@ const startupWatch = setInterval(async () => {
       pageDebugHooked = true;
       client.pupPage.on('crash', () => console.error(`[${stamp()}] Browser tab crashed! Try --no-single-process if on Termux.`));
       client.pupPage.on('close', () => console.error(`[${stamp()}] Browser tab closed.`));
+      client.pupPage.on('domcontentloaded', () => recordStartupDiag(`domcontentloaded (${client.pupPage.url()})`));
+      client.pupPage.on('load', () => recordStartupDiag(`load (${client.pupPage.url()})`));
       client.pupPage.on('pageerror', (e) => {
         recordStartupDiag(`pageerror: ${e.message}`);
         if (debugMode) console.error(`[${stamp()}] [PAGE ERROR]`, e.message);
@@ -1457,7 +1481,7 @@ const startupWatch = setInterval(async () => {
         diagSummary = ` [readyState=${snap.readyState}, debug=${snap.hasDebug ? (snap.debugVersion || 'no-version') : 'none'}${snap.title ? `, title="${snap.title.slice(0, 60)}"` : ''}]`;
       }
     }
-    console.log(`[${stamp()}] Still starting (${elapsed}s elapsed, stage: ${sawBrowser ? 'waiting for WhatsApp Web' : 'launching Chromium'})${urlInfo}${diagSummary}...`);
+    console.log(`[${stamp()}] Still starting (${elapsed}s elapsed, stage: ${sawBrowser ? 'waiting for WhatsApp Web' : 'launching Chromium'}, ${getMemSummary()})${urlInfo}${diagSummary}...`);
   }
 }, 2000);
 
