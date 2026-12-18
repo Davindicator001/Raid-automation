@@ -2,6 +2,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const readline = require('readline');
+const { execFileSync } = require('child_process');
 const { Client, LocalAuth } = require('whatsapp-web.js');
 const qrcode = require('qrcode-terminal');
 
@@ -36,6 +37,7 @@ const freshSession = Boolean(getArgValue('--fresh')) || isEnvTrue('FRESH_SESSION
 const autoAfk = Boolean(getArgValue('--afk')) || isEnvTrue('AUTO_AFK');
 const httpDisabled = isEnvTrue('DISABLE_HTTP');
 const httpPort = Number(process.env.PORT) || 3000;
+const authTimeoutMs = Number(process.env.AUTH_TIMEOUT_MS) || 180000;
 const noSingleProcess = Boolean(getArgValue('--no-single-process'));
 const pairArgValue = getArgValue('--pair') || getArgValue('--phone');
 const envPairPhone = process.env.PAIR_PHONE ? process.env.PAIR_PHONE.replace(/\D/g, '') : '';
@@ -229,12 +231,31 @@ const chromeArgs = [
   '--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints',
 ];
 
+function resolveChromeUserAgent(execPath) {
+  if (process.env.CHROME_UA && process.env.CHROME_UA.trim()) {
+    return process.env.CHROME_UA.trim();
+  }
+  let chromeVersion = '145.0.0.0';
+  if (execPath) {
+    try {
+      const out = execFileSync(execPath, ['--version'], { timeout: 5000, encoding: 'utf8' });
+      const match = out.match(/(\d+\.\d+\.\d+\.\d+)/);
+      if (match) chromeVersion = match[1];
+    } catch (err) {
+      /* fallback to default modern Chrome version */
+    }
+  }
+  return `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeVersion} Safari/537.36`;
+}
+
+const chromeUserAgent = chromeMode ? resolveChromeUserAgent(chromePath) : null;
+
 const client = new Client({
   authStrategy: new LocalAuth({ clientId: 'gather', dataPath: AUTH_DATA_DIR }),
   webVersionCache: { type: 'local', path: WEB_CACHE_DIR },
-  authTimeoutMs: 120000, // allow slower mobile/Termux/UserLAnd startups without timing out
+  authTimeoutMs, // allow slower cloud/mobile/Termux startups without timing out
   ...(chromeMode ? {
-    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    userAgent: chromeUserAgent,
   } : {}),
   ...(pairPhone ? {
     pairWithPhoneNumber: {
@@ -248,8 +269,8 @@ const client = new Client({
       headless: useHeadlessShell ? 'shell' : true,
       ...(chromePath ? { executablePath: chromePath } : {}),
       ...(debugMode ? { dumpio: true } : {}),
-      protocolTimeout: 120000,
-      timeout: 90000,
+      protocolTimeout: Math.max(authTimeoutMs, 180000),
+      timeout: 120000,
       args: chromeArgs,
     }
     : {
@@ -1356,7 +1377,34 @@ let sawBrowser = false;
 let sawAuthPrompt = false;
 let lastStartupLogAt = Date.now();
 let pageDebugHooked = false;
-const startupWatch = setInterval(() => {
+const startupDiagnostics = [];
+
+function recordStartupDiag(entry) {
+  startupDiagnostics.push(`[${stamp()}] ${entry}`);
+  if (startupDiagnostics.length > 15) startupDiagnostics.shift();
+}
+
+async function inspectStartupPage() {
+  if (!client.pupPage || client.pupPage.isClosed()) return null;
+  try {
+    return await Promise.race([
+      client.pupPage.evaluate(() => ({
+        url: location.href,
+        readyState: document.readyState,
+        title: document.title || '',
+        hasDebug: typeof window.Debug !== 'undefined',
+        debugVersion: window.Debug ? window.Debug.VERSION || null : null,
+        text: ((document.body && document.body.innerText) || '').replace(/\s+/g, ' ').trim().slice(0, 300),
+      })),
+      new Promise((resolve) => setTimeout(() => resolve(null), 5000)),
+    ]);
+  } catch (err) {
+    return { evalError: err && err.message ? err.message : String(err) };
+  }
+}
+
+const startupWatch = setInterval(async () => {
+  if (clientReady || shuttingDown) return;
   if (!sawBrowser && client.pupPage) {
     sawBrowser = true;
     console.log(`[${stamp()}] Browser launched (${((Date.now() - bootStartedAt) / 1000).toFixed(1)}s), loading WhatsApp Web...`);
@@ -1364,18 +1412,31 @@ const startupWatch = setInterval(() => {
       pageDebugHooked = true;
       client.pupPage.on('crash', () => console.error(`[${stamp()}] Browser tab crashed! Try --no-single-process if on Termux.`));
       client.pupPage.on('close', () => console.error(`[${stamp()}] Browser tab closed.`));
+      client.pupPage.on('pageerror', (e) => {
+        recordStartupDiag(`pageerror: ${e.message}`);
+        if (debugMode) console.error(`[${stamp()}] [PAGE ERROR]`, e.message);
+      });
+      client.pupPage.on('console', (m) => {
+        if (m.type() === 'error') {
+          recordStartupDiag(`console.error: ${m.text().slice(0, 200)}`);
+          if (debugMode) console.error(`[${stamp()}] [BROWSER CONSOLE]`, m.text());
+        }
+      });
+      client.pupPage.on('requestfailed', (req) => {
+        const failure = req.failure();
+        recordStartupDiag(`requestfailed (${req.resourceType()}): ${req.url().slice(0, 120)} -> ${failure ? failure.errorText : 'unknown'}`);
+      });
+      client.pupPage.on('response', (res) => {
+        if (res.status() >= 400) {
+          recordStartupDiag(`http ${res.status()}: ${res.url().slice(0, 120)}`);
+        }
+      });
       if (client.pupBrowser) {
         client.pupBrowser.on('disconnected', () => {
           console.error(`[${stamp()}] Chromium browser disconnected.`);
           if (!shuttingDown) {
             setTimeout(() => fatalExit('chromium browser disconnected'), 2000);
           }
-        });
-      }
-      if (debugMode) {
-        client.pupPage.on('pageerror', (e) => console.error(`[${stamp()}] [PAGE ERROR]`, e.message));
-        client.pupPage.on('console', (m) => {
-          if (m.type() === 'error') console.error(`[${stamp()}] [BROWSER CONSOLE]`, m.text());
         });
       }
     }
@@ -1389,7 +1450,14 @@ const startupWatch = setInterval(() => {
     } catch (err) {
       /* ignore */
     }
-    console.log(`[${stamp()}] Still starting (${elapsed}s elapsed, stage: ${sawBrowser ? 'waiting for WhatsApp Web' : 'launching Chromium'})${urlInfo}...`);
+    let diagSummary = '';
+    if (elapsed >= 45 && sawBrowser) {
+      const snap = await inspectStartupPage();
+      if (snap && !snap.evalError) {
+        diagSummary = ` [readyState=${snap.readyState}, debug=${snap.hasDebug ? (snap.debugVersion || 'no-version') : 'none'}${snap.title ? `, title="${snap.title.slice(0, 60)}"` : ''}]`;
+      }
+    }
+    console.log(`[${stamp()}] Still starting (${elapsed}s elapsed, stage: ${sawBrowser ? 'waiting for WhatsApp Web' : 'launching Chromium'})${urlInfo}${diagSummary}...`);
   }
 }, 2000);
 
@@ -1397,11 +1465,18 @@ function stopStartupWatch() {
   clearInterval(startupWatch);
 }
 
-console.log(`[${stamp()}] Starting raid bot (mode: ${chromeMode ? (isTermux ? 'termux headless chrome' : 'headless chrome') : 'desktop edge'}${chromePath ? `, path: ${chromePath}` : ''}${useSingleProcess ? ', single-process' : ''})...`);
+console.log(`[${stamp()}] Starting raid bot (mode: ${chromeMode ? (isTermux ? 'termux headless chrome' : 'headless chrome') : 'desktop edge'}${chromePath ? `, path: ${chromePath}` : ''}${chromeUserAgent ? `, ua: ${chromeUserAgent}` : ''}${useSingleProcess ? ', single-process' : ''})...`);
 client.initialize().catch(async (err) => {
   stopStartupWatch();
   const msg = err && err.message ? err.message : String(err);
   console.error(`[${stamp()}] Failed to start WhatsApp client:`, msg);
+  const snap = await inspectStartupPage();
+  if (snap) {
+    console.error(`[${stamp()}] Startup page snapshot:`, JSON.stringify(snap));
+  }
+  if (startupDiagnostics.length) {
+    console.error(`[${stamp()}] Recent startup browser diagnostics:\n  ${startupDiagnostics.join('\n  ')}`);
+  }
   if (chromeMode) {
     console.error('Troubleshooting:');
     console.error('  1. Verify Chromium path: node raid.js --chrome /path/to/chromium');

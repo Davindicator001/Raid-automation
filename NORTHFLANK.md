@@ -42,6 +42,7 @@ Set these in Northflank under **Environment**:
 | `TZ` | `Africa/Lagos` | Sets timezone for log timestamps |
 
 Optional troubleshooting variables:
+- `AUTH_TIMEOUT_MS=240000` — increases WhatsApp Web startup timeout (default `180000` ms) if your compute plan CPU is throttled.
 - `FRESH_SESSION=true` — wipes `/data/.wwebjs_auth/session-gather` on startup if your session gets stuck. **Remove or set to `false` once linked.**
 - `DEBUG_CHROME=true` — prints Chromium stderr and browser page errors to logs.
 
