@@ -4,6 +4,7 @@ node_modules/
 # WhatsApp Web session & cache (do NOT commit auth tokens/sessions)
 .wwebjs_auth/
 .wwebjs_cache/
+.baileys_auth/
 
 # Runtime logs & state
 raid-logs/

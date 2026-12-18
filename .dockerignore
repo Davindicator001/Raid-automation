@@ -3,6 +3,7 @@
 node_modules
 .wwebjs_auth
 .wwebjs_cache
+.baileys_auth
 raid-logs
 raid-state.json
 *.log
