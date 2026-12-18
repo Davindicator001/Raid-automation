@@ -1,6 +1,9 @@
 FROM node:22-bookworm-slim
 
 ENV NODE_ENV=production \
+    HOME=/home/node \
+    XDG_CONFIG_HOME=/home/node/.config \
+    XDG_CACHE_HOME=/home/node/.cache \
     PORT=3000 \
     RAID_DATA_DIR=/data \
     CHROME_PATH=/usr/bin/chromium \
@@ -9,8 +12,8 @@ ENV NODE_ENV=production \
 RUN apt-get update \
     && apt-get install -y --no-install-recommends chromium ca-certificates fonts-liberation fonts-noto-color-emoji tini \
     && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /data \
-    && chown node:node /data
+    && mkdir -p /data /home/node/.config /home/node/.cache \
+    && chown -R node:node /data /home/node
 
 WORKDIR /app
 COPY package*.json ./
@@ -27,5 +30,5 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
     CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
-ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/docker-entrypoint.sh"]
+ENTRYPOINT ["/usr/bin/tini", "-s", "--", "/usr/local/bin/docker-entrypoint.sh"]
 CMD ["node", "raid.js", "--chrome"]
